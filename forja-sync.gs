@@ -15,15 +15,14 @@ function doPost(e) {
   // Dispositivo nuevo: se registra, pero si la hoja ya tiene datos NO se sobrescribe; la app los carga primero.
   if (!PROPS.getProperty('TOKEN') && b.data && b.token && String(b.token).length >= 24) {
     PROPS.setProperty('TOKEN', String(b.token));
-    if (SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil')) return out({ ok: true, registered: true });
+    if (hasData()) return out({ ok: true, registered: true });
   }
   if (!auth(b.token, false)) return out({ ok: false, error: 'Código secreto incorrecto' });
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    if (b.data) writeAll(b.data);
+    if (b.data) { writeAll(b.data); cleanupOld(); }
     else upsertHealth([b.health || b]);
     stamp();
-    cleanupOld();
     return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0) });
   } finally { lock.releaseLock(); }
 }
@@ -32,7 +31,7 @@ function doGet(e) {
   const p = e.parameter || {};
   if (!auth(p.token, false)) return out({ ok: false, error: 'Código secreto incorrecto' });
   const fresh = !!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil');
-  return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0), data: fresh ? readAll() : null });
+  return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0), data: fresh ? readAll() : legacy() });
 }
 
 /* ---------- escribir ---------- */
@@ -147,6 +146,12 @@ function num(x) { if (x === '' || x == null) return null; let t = String(x).trim
 function v(x) { return x == null ? '' : x; }
 function clean(o) { Object.keys(o).forEach(k => { if (o[k] == null) delete o[k]; }); return o; }
 function stamp() { const n = Date.now(); PROPS.setProperty('UPDATED', String(n)); }
+function legacy() {
+  const it = DriveApp.getFilesByName('forja-backup.json');
+  if (!it.hasNext()) return null;
+  try { return JSON.parse(it.next().getBlob().getDataAsString()); } catch (e) { return null; }
+}
+function hasData() { return !!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil') || !!legacy(); }
 function cleanupOld() {
   if (PROPS.getProperty('CLEANED')) return;
   const it = DriveApp.getFilesByName('forja-backup.json');
