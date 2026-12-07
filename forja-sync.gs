@@ -12,7 +12,12 @@ function auth(tok, allowRegister) {
 
 function doPost(e) {
   const b = JSON.parse(e.postData.contents);
-  if (!auth(b.token, !!b.data)) return out({ ok: false, error: 'Código secreto incorrecto' });
+  // Dispositivo nuevo: se registra, pero si la hoja ya tiene datos NO se sobrescribe; la app los carga primero.
+  if (!PROPS.getProperty('TOKEN') && b.data && b.token && String(b.token).length >= 24) {
+    PROPS.setProperty('TOKEN', String(b.token));
+    if (SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil')) return out({ ok: true, registered: true });
+  }
+  if (!auth(b.token, false)) return out({ ok: false, error: 'Código secreto incorrecto' });
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     if (b.data) writeAll(b.data);

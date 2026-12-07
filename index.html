@@ -808,7 +808,7 @@ function scheduleSync(){if(!S.settings.syncUrl)return;clearTimeout(syncT);syncT=
 async function syncNow(silent){
   const u=S.settings.syncUrl;if(!u){if(!silent)toast('Pega primero la URL del script');return}
   if(syncing)return;syncing=true;ensureToken();
-  try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.settings.syncToken,data:exportable()})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');S.settings.lastSync=Date.now();S.settings.dirty=false;save(true);if(!silent){toast('Guardado en tu hoja de Google');render()}}
+  try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.settings.syncToken,data:exportable()})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');if(j.registered){S.settings.dirty=false;save(true);syncing=false;if(await pullSync(true)){toast('Datos cargados desde tu hoja');go('hoy')}return}S.settings.lastSync=Date.now();S.settings.dirty=false;save(true);if(!silent){toast('Guardado en tu hoja de Google');render()}}
   catch(e){if(!silent)toast('No se pudo sincronizar: '+e.message,5000)}
   finally{syncing=false}
 }
