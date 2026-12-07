@@ -793,7 +793,7 @@ function applyRemote(d){
 async function pullSync(force){
   const u=S.settings.syncUrl,tk=S.settings.syncToken;if(!u||!tk)return false;
   if(S.settings.dirty&&!force){await syncNow(true);return false}
-  try{const r=await fetch(u+'?token='+encodeURIComponent(tk));const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');if(!j.data)return false;
+  try{const r=await fetch(u+'?token='+encodeURIComponent(tk));const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');if(!j.data){await syncNow(true);return false}
     applyRemote(j.data);S.settings.lastSync=Date.now();S.settings.dirty=false;save(true);
     const typing=document.activeElement&&document.activeElement.matches('input,textarea');if(!typing&&!$('#fs').classList.contains('on'))render();return true}
   catch(e){if(force)toast('No se pudo leer la hoja: '+e.message,5000);return false}

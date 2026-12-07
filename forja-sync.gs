@@ -26,7 +26,8 @@ function doPost(e) {
 function doGet(e) {
   const p = e.parameter || {};
   if (!auth(p.token, false)) return out({ ok: false, error: 'Código secreto incorrecto' });
-  return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0), data: readAll() });
+  const fresh = !!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil');
+  return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0), data: fresh ? readAll() : null });
 }
 
 /* ---------- escribir ---------- */
