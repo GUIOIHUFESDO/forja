@@ -1,0 +1,150 @@
+// Forja · todos los datos viven en esta hoja de cálculo (sin archivos aparte).
+// La app lee la hoja al abrirse y la actualiza unos segundos después de cada cambio.
+// El atajo de Salud del iPhone escribe directamente en la pestaña «Salud».
+const PROPS = PropertiesService.getScriptProperties();
+const TZ = Session.getScriptTimeZone();
+
+function auth(tok, allowRegister) {
+  let t = PROPS.getProperty('TOKEN');
+  if (!t && allowRegister && tok && String(tok).length >= 24) { PROPS.setProperty('TOKEN', String(tok)); t = String(tok); }
+  return !!t && String(tok) === t;
+}
+
+function doPost(e) {
+  const b = JSON.parse(e.postData.contents);
+  if (!auth(b.token, !!b.data)) return out({ ok: false, error: 'Código secreto incorrecto' });
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    if (b.data) writeAll(b.data);
+    else upsertHealth([b.health || b]);
+    stamp();
+    cleanupOld();
+    return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0) });
+  } finally { lock.releaseLock(); }
+}
+
+function doGet(e) {
+  const p = e.parameter || {};
+  if (!auth(p.token, false)) return out({ ok: false, error: 'Código secreto incorrecto' });
+  return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0), data: readAll() });
+}
+
+/* ---------- escribir ---------- */
+const H = {
+  Entrenos: ['ID', 'Fecha', 'Lugar', 'Sesión', 'Tipo sesión', 'Ejercicio', 'Nombre EN', 'Músculos', 'Tipo', 'Objetivo', 'Serie', 'Reps/seg', 'Carga', 'RPE', 'Minutos', 'Notas'],
+  Carreras: ['ID', 'Fecha', 'Lugar', 'Sesión', 'Km', 'Minutos', 'FC media', 'Completada', 'Intervalos', 'RPE', 'Minutos sesión', 'Notas'],
+  Comidas: ['ID', 'Fecha', 'Hora', 'Comida', 'kcal', 'Proteína g', 'Hidratos g', 'Grasa g', 'Alimentos'],
+  Medidas: ['Fecha', 'Peso kg', 'Cintura cm', 'Pecho cm', 'Brazo cm', 'Muslo cm'],
+  Salud: ['Fecha', 'Pasos', 'Sueño h', 'Pulso reposo', 'HRV ms', 'Kcal activas', 'Peso kg'],
+  Perfil: ['Campo', 'Valor']
+};
+const PERFIL = [['Edad', 'age'], ['Sexo', 'sex'], ['Altura cm', 'height'], ['Objetivo', 'goal'], ['Salud y limitaciones', 'health'], ['Nivel', 'level'],
+  ['Material casa', 'eq.casa'], ['Material gym', 'eq.gym'], ['Material sin material', 'eq.nada'],
+  ['Objetivo kcal', 't.kcal'], ['Objetivo proteína g', 't.p'], ['Objetivo hidratos g', 't.c'], ['Objetivo grasa g', 't.f']];
+
+function writeAll(d) {
+  const ws = d.workouts || [], ent = [], car = [];
+  ws.forEach(w => {
+    const base = [w.id, w.date, w.location || '', w.title || ''];
+    (w.exercises || []).forEach(e => (e.sets || []).forEach((s, i) =>
+      ent.push(base.concat([w.type || '', e.name, e.en || '', (e.muscles || []).join(', '), e.type || 'reps', e.target || '', i + 1, s.reps, s.load || '', w.rpe || '', w.minutes || '', w.notes || '']))));
+    if (w.run) {
+      const r = w.run;
+      car.push(base.concat([r.km || '', r.min || '', r.hr || '', r.done ? 'sí' : 'no', (r.intervals || []).map(x => x.kind + ':' + x.sec).join(' '), w.rpe || '', w.minutes || '', w.notes || '']));
+    }
+  });
+  put('Entrenos', ent);
+  put('Carreras', car);
+  put('Comidas', (d.meals || []).map(m => [m.id, m.date, m.time, m.name, m.kcal, m.p, m.c, m.f, (m.items || []).map(it => it.name + ' ' + it.g + 'g').join('; ')]));
+  put('Medidas', (d.metrics || []).map(m => [m.date, v(m.weight), v(m.waist), v(m.chest), v(m.arm), v(m.thigh)]));
+  upsertHealth(d.health || []);
+  const p = d.profile || {}, eq = p.equipment || {}, t = d.targets || {};
+  const val = k => k.startsWith('eq.') ? eq[k.slice(3)] : k.startsWith('t.') ? t[k.slice(2)] : p[k];
+  put('Perfil', PERFIL.map(([l, k]) => [l, v(val(k))]));
+  const old = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Objetivos');
+  if (old) SpreadsheetApp.getActiveSpreadsheet().deleteSheet(old);
+}
+
+function upsertHealth(rows) {
+  const sh = sheet('Salud'), cur = {};
+  read('Salud').forEach(r => { cur[r['Fecha']] = r; });
+  rows.forEach(x => {
+    if (!x) return;
+    const date = x.date ? day(x.date) : Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+    const r = cur[date] || { 'Fecha': date };
+    const set = (col, val, fix) => { const n = num(val); if (n != null) r[col] = fix ? fix(n) : n; };
+    set('Pasos', x.steps, Math.round); set('Sueño h', x.sleepH ?? x.sleep, sleepH); set('Pulso reposo', x.restHR, Math.round);
+    set('HRV ms', x.hrv, Math.round); set('Kcal activas', x.activeKcal, Math.round); set('Peso kg', x.weight);
+    cur[date] = r;
+  });
+  const out = Object.keys(cur).sort().map(k => H.Salud.map(c => v(cur[k][c])));
+  put('Salud', out);
+}
+function sleepH(n) { return n > 1440 ? +(n / 3600).toFixed(2) : n > 24 ? +(n / 60).toFixed(2) : +n.toFixed(2); }
+
+/* ---------- leer ---------- */
+function readAll() {
+  const byId = {}, order = [];
+  const wk = (r) => {
+    if (!byId[r['ID']]) { byId[r['ID']] = { id: r['ID'], date: r['Fecha'], location: r['Lugar'], title: r['Sesión'], exercises: [] }; order.push(r['ID']); }
+    return byId[r['ID']];
+  };
+  read('Entrenos').forEach(r => {
+    const w = wk(r); w.type = r['Tipo sesión']; w.rpe = num(r['RPE']); w.minutes = num(r['Minutos']); w.notes = r['Notas'];
+    let e = w.exercises[w.exercises.length - 1];
+    if (!e || e.name !== r['Ejercicio'] || Number(r['Serie']) === 1) {
+      e = { name: r['Ejercicio'], en: r['Nombre EN'], muscles: String(r['Músculos'] || '').split(',').map(s => s.trim()).filter(Boolean), type: r['Tipo'] || 'reps', target: r['Objetivo'], sets: [] };
+      w.exercises.push(e);
+    }
+    e.sets.push({ reps: r['Reps/seg'] === '' ? '' : String(r['Reps/seg']), load: String(r['Carga'] || ''), done: true });
+  });
+  read('Carreras').forEach(r => {
+    const w = wk(r), km = num(r['Km']);
+    w.run = km ? { done: true, km: km, min: num(r['Minutos']), hr: num(r['FC media']) }
+      : { done: String(r['Completada']).toLowerCase().startsWith('s'), title: 'Carrera', intervals: String(r['Intervalos'] || '').split(' ').filter(Boolean).map(s => { const q = s.split(':'); return { kind: q[0], sec: Number(q[1]) }; }) };
+    if (km) { w.source = 'watch'; w.type = 'carrera'; }
+    if (w.rpe == null) w.rpe = num(r['RPE']); if (w.minutes == null) w.minutes = num(r['Minutos sesión']); if (!w.notes) w.notes = r['Notas'];
+  });
+  const meals = read('Comidas').map(r => ({ id: r['ID'] || ('m' + Math.random().toString(36).slice(2)), date: r['Fecha'], time: r['Hora'], name: r['Comida'], kcal: num(r['kcal']) || 0, p: num(r['Proteína g']) || 0, c: num(r['Hidratos g']) || 0, f: num(r['Grasa g']) || 0,
+    items: String(r['Alimentos'] || '').split(';').map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.*)\s(\d+(?:[.,]\d+)?)g$/); return m ? { name: m[1], g: num(m[2]) } : { name: s, g: 0 }; }) }));
+  const metrics = read('Medidas').map(r => clean({ date: r['Fecha'], weight: num(r['Peso kg']), waist: num(r['Cintura cm']), chest: num(r['Pecho cm']), arm: num(r['Brazo cm']), thigh: num(r['Muslo cm']) }));
+  const health = read('Salud').map(r => clean({ date: r['Fecha'], steps: num(r['Pasos']), sleepH: num(r['Sueño h']), restHR: num(r['Pulso reposo']), hrv: num(r['HRV ms']), activeKcal: num(r['Kcal activas']), weight: num(r['Peso kg']) }));
+  const pf = {}; read('Perfil').forEach(r => { pf[r['Campo']] = r['Valor']; });
+  const profile = { equipment: {} }, targets = {};
+  PERFIL.forEach(([l, k]) => { const x = pf[l]; if (x === undefined || x === '') return; if (k.startsWith('eq.')) profile.equipment[k.slice(3)] = String(x); else if (k.startsWith('t.')) targets[k.slice(2)] = num(x); else profile[k] = (k === 'age' || k === 'height') ? num(x) : String(x); });
+  return { workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets };
+}
+
+/* ---------- utilidades ---------- */
+function sheet(name) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); }
+  return sh;
+}
+function put(name, rows) {
+  const sh = sheet(name), head = H[name];
+  sh.clearContents();
+  sh.getRange(1, 1, Math.max(1, rows.length + 1), head.length).setNumberFormat('@');
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  if (rows.length) sh.getRange(2, 1, rows.length, head.length).setValues(rows.map(r => r.map(x => x == null ? '' : String(x))));
+  sh.setFrozenRows(1);
+}
+function read(name) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const vals = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues(), head = vals[0];
+  return vals.slice(1).filter(r => r.some(x => x !== '')).map(r => { const o = {}; head.forEach((h, i) => { let x = r[i]; if (x instanceof Date) x = (h === 'Hora') ? Utilities.formatDate(x, TZ, 'HH:mm') : Utilities.formatDate(x, TZ, h === 'Fecha' && name.match(/Entrenos|Carreras/) ? "yyyy-MM-dd'T'HH:mm:ss" : 'yyyy-MM-dd'); o[h] = x; }); return o; });
+}
+function day(x) { return x instanceof Date ? Utilities.formatDate(x, TZ, 'yyyy-MM-dd') : String(x).slice(0, 10); }
+function num(x) { if (x === '' || x == null) return null; let t = String(x).trim(); if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); const n = parseFloat(t.replace(',', '.')); return isNaN(n) ? null : n; }
+function v(x) { return x == null ? '' : x; }
+function clean(o) { Object.keys(o).forEach(k => { if (o[k] == null) delete o[k]; }); return o; }
+function stamp() { const n = Date.now(); PROPS.setProperty('UPDATED', String(n)); }
+function cleanupOld() {
+  if (PROPS.getProperty('CLEANED')) return;
+  const it = DriveApp.getFilesByName('forja-backup.json');
+  while (it.hasNext()) it.next().setTrashed(true);
+  PROPS.setProperty('CLEANED', '1');
+}
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
