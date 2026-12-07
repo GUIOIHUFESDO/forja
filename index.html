@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Forja">
+<meta name="apple-mobile-web-app-title" content="Workouts">
 <meta name="theme-color" content="#111111">
 <link rel="apple-touch-icon" href="icon-180.png?v=3">
 <link rel="icon" href="icon-180.png?v=3">
 <link rel="manifest" href="manifest.json">
-<title>Forja</title>
+<title>Workouts</title>
 <style>
 :root{--bg:#111111;--surface:#1a1a1a;--tile:#222222;--tile2:#2b2b2b;--line:#2a2a2a;--text:#f3f3f1;--mute:#8e8e8c;--dim:#5b5b59;--green:#2bd17e;--blue:#3d6bff;--gray:#d9d9d6;--warn:#f2b84b;--red:#ff6b5e}
 *{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
@@ -113,7 +113,7 @@ body.kb nav.tabs{display:none}
 .rpe button b{display:block;font-size:20px;font-weight:500;letter-spacing:-.022em}
 .rpe button span{font-size:12px;color:var(--mute)}
 .rpe button.on{background:var(--text);color:#111}.rpe button.on span{color:#555}
-.skip{background:none;border:0;color:var(--mute);font-size:16px;padding:14px;width:100%;text-align:center}
+.skip{background:none;border:0;color:var(--mute);font-size:19px;padding:14px;width:100%;text-align:center}
 .prog{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .donut-wrap{display:flex;align-items:center;gap:18px}
 /* rest mini */
@@ -136,7 +136,27 @@ body.kb nav.tabs{display:none}
 @keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes slideL{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
 @keyframes slideR{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
-.fs-media{position:relative;border-radius:22px;overflow:hidden;background:#ececea;flex:1;min-height:150px;max-height:40vh;margin-top:8px}
+.fs-media{position:relative;border-radius:26px;overflow:hidden;background:#ececea;flex:1;min-height:30vh;margin-top:8px}
+.fs-shade{position:absolute;left:0;right:0;bottom:0;height:60%;background:linear-gradient(to top,rgba(0,0,0,.82),rgba(0,0,0,0));pointer-events:none}
+.fs-title{position:absolute;left:18px;right:18px;bottom:16px;color:#fff;pointer-events:none}
+.fs-title .n{font-size:16px;opacity:.8;font-weight:500}
+.fs-title .t{font-size:32px;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin-top:2px}
+.fs-ib{position:absolute;top:12px;width:48px;height:48px;border-radius:50%;background:rgba(17,17,17,.62);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:0;color:#fff;font-size:21px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.dotsrow{display:flex;align-items:center;justify-content:space-between;margin:14px 0 2px}
+.dotsrow>button{width:52px;height:52px;border:0;background:var(--tile);border-radius:50%;font-size:26px;color:var(--mute)}
+.dots{display:flex;justify-content:center;gap:12px}
+.dots i{width:16px;height:16px;border-radius:50%;background:#2c2c2c;transition:background .3s}
+.dots i.d{background:var(--green)}
+.dots i.c{background:var(--text);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.35)}}
+.loadchip{display:block;margin:0 auto 12px;width:180px;background:var(--tile);border:0;border-radius:99px;padding:11px 16px;font-size:17px;text-align:center}
+.flash{position:absolute;inset:0;background:var(--green);display:none;align-items:center;justify-content:center;z-index:5}
+.flash.on{display:flex;animation:flashIn .7s ease forwards}
+.flash svg{width:46vw;height:46vw;max-width:220px;max-height:220px;stroke:#0c0c0c;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:draw .3s .05s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes flashIn{0%{opacity:0}12%{opacity:1}70%{opacity:1}100%{opacity:0}}
+.ring.hot .n b{color:var(--green);animation:pulse .5s ease-in-out infinite}
+.ring.hot circle#ringP{stroke:var(--text)}
 .fs-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fs-media img.b{animation:swap 2.4s infinite}
 @keyframes swap{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
@@ -146,27 +166,27 @@ body.kb nav.tabs{display:none}
 .fs-info .l{font-size:13.5px;color:var(--mute)}
 .fs-name{font-size:28px;font-weight:600;letter-spacing:-.022em;line-height:1.08;margin:4px 0 6px}
 .stepper{display:flex;align-items:center;gap:10px;margin:8px 0}
-.st{width:76px;height:76px;border-radius:22px;border:0;background:var(--tile);font-size:34px;font-weight:300;transition:transform .1s}
+.st{width:94px;height:94px;border-radius:28px;border:0;background:var(--tile);font-size:46px;font-weight:300;transition:transform .1s}
 .st-v{flex:1;text-align:center}
-.st-v span{display:block;font-size:76px;font-weight:500;letter-spacing:-.022em;line-height:.95;font-variant-numeric:tabular-nums}
-.st-v small{font-size:13px;color:var(--mute)}
+.st-v span{display:block;font-size:112px;font-weight:500;letter-spacing:-.022em;line-height:.95;font-variant-numeric:tabular-nums}
+.st-v small{font-size:16px;color:var(--mute)}
 .st-v span.pop{animation:pop .25s ease}
 @keyframes pop{50%{transform:scale(1.12)}}
 .fs-load{display:flex;align-items:center;gap:10px;background:var(--tile);border-radius:14px;padding:0 14px;margin:4px 0 8px}
 .fs-load span{font-size:13.5px;color:var(--mute)}
 .fs-load input{background:transparent;text-align:right;padding:13px 0}
-.fs-done{text-align:center;width:100%;height:74px;border:0;border-radius:22px;background:var(--green);color:#0c0c0c;font-size:20px;font-weight:600;letter-spacing:-.02em;transition:transform .12s}
+.fs-done{text-align:center;width:100%;height:96px;border:0;border-radius:28px;background:var(--green);color:#0c0c0c;font-size:27px;display:flex;align-items:center;justify-content:center;gap:12px;font-weight:600;letter-spacing:-.02em;transition:transform .12s}
 .fs-done.sec{background:var(--tile);color:var(--text);height:60px;font-size:17px;display:flex;align-items:center;justify-content:center}
 .fs-nav{display:flex;justify-content:space-between;margin-top:6px}
 .fs-nav button{background:none;border:0;color:var(--mute);font-size:14.5px;padding:10px 4px}
 .rest{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.ring{position:relative;width:min(72vw,290px);height:min(72vw,290px);margin:14px 0}
+.ring{position:relative;width:min(84vw,340px);height:min(84vw,340px);margin:10px 0}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .ring .n{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.ring .n b{font-size:72px;font-weight:500;letter-spacing:-.022em;font-variant-numeric:tabular-nums;line-height:1}
-.ring .n span{font-size:13px;color:var(--mute);margin-top:4px}
+.ring .n b{font-size:108px;font-weight:500;letter-spacing:-.022em;font-variant-numeric:tabular-nums;line-height:1}
+.ring .n span{font-size:16px;color:var(--mute);margin-top:4px}
 .adj{display:flex;gap:10px;margin:6px 0 18px}
-.adj button{background:var(--tile);border:0;border-radius:14px;padding:12px 20px;font-size:16px}
+.adj button{background:var(--tile);border:0;border-radius:18px;padding:16px 28px;font-size:21px;font-weight:500}
 .nextup{border:0;color:inherit;display:flex;align-items:center;gap:12px;background:var(--tile);border-radius:16px;padding:10px;width:100%;text-align:left;margin-bottom:10px}
 .nextup .thumb{background:#e9e9e6}
 .fin{flex:1;display:flex;flex-direction:column;justify-content:center;position:relative}
@@ -182,7 +202,7 @@ body.kb nav.tabs{display:none}
 <body>
 <main id="main"></main>
 <div id="timer" class="timer" style="display:none"><div class="grow"><div class="mute small">Descanso</div><b id="timerVal">0:00</b></div><button class="chip" onclick="addRest(15)">+15 s</button><button class="chip" onclick="stopRest()">Saltar</button></div>
-<div id="fs" class="fs"><div class="fs-top"><button class="icon-btn" onclick="fsClose()" aria-label="Cerrar">✕</button><div class="fs-prog" id="fsProg"></div><span class="fs-time" id="fsTime">0:00</span></div><div id="fsBody" class="fs-body"></div></div>
+<div id="fs" class="fs"><div id="flash" class="flash"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="fs-top"><button class="icon-btn" onclick="fsClose()" aria-label="Cerrar">✕</button><div class="fs-prog" id="fsProg"></div><span class="fs-time" id="fsTime">0:00</span></div><div id="fsBody" class="fs-body"></div></div>
 <div id="run" class="runov" style="display:none"><div id="runBody" style="text-align:center"></div><div class="row" style="margin-top:34px;width:100%;max-width:400px"><button class="btn sec" id="pauseBtn" onclick="pauseRun()">Pausa</button><button class="btn sec" onclick="skipRun()">Saltar</button></div><button class="btn sec" style="max-width:400px" onclick="endRun(false)">Terminar</button></div>
 <div id="sheet" class="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
 <nav class="tabs" id="nav"></nav>
@@ -275,7 +295,7 @@ function lib(name){S.lib=S.lib||{};const k=libKey(name);return S.lib[k]=S.lib[k]
 function imgsFor(e){const L=lib(e.name);if(L.img!==undefined&&L.img.length)return L.img;if(!EXDB)return [];const m=exMatch(e.en)||exMatch(e.name);L.img=m?m.i.map(p=>EXBASE+'exercises/'+p):[];return L.img}
 
 /* ---------- Claude ---------- */
-const SYS=`Eres «Forja», el entrenador personal, preparador de carrera y nutricionista del usuario, integrado en su app. Hablas español de España: cercano, claro y directo.
+const SYS=`Eres el entrenador personal, preparador de carrera y nutricionista del usuario, integrado en su app. Hablas español de España: cercano, claro y directo.
 Principios: hipertrofia máxima con sobrecarga progresiva (superar lo anterior en reps, carga, tempo o variante más difícil), 10-20 series semanales por grupo muscular, 48-72 h entre sesiones duras del mismo grupo, series cerca del fallo (RIR 0-2) en ejercicios seguros, técnica impecable. Carrera: progresión gradual con intervalos andar/correr hacia 30 min seguidos y después más, sin que interfiera con días de pierna duros. Nutrición: volumen limpio, proteína repartida en el día, comida real y fácil de conseguir en España.
 Seguridad: respeta SIEMPRE las limitaciones de salud del perfil. Si algo suena a lesión seria o síntoma médico, recomienda consultar a un profesional. No des dosis de medicamentos.`;
 async function claude({system=SYS,messages,max_tokens=3000,tools,model}){
@@ -467,15 +487,14 @@ function fsRender(anim){
   if(s.reps===''){const prev=e.sets.slice(0,j).reverse().find(x=>x.done);s.reps=prev?prev.reps:(firstNum(e.target)||'');}
   if(!s.load&&j>0)s.load=e.sets[j-1].load||'';
   const allDone=e.sets.every(x=>x.done);
-  b.innerHTML=`<div class="fs-media">${im.length?`<img src="${im[0]}" alt="">${im[1]?`<img class="b" src="${im[1]}" alt="">`:''}`:`<div class="fs-ph">${esc((e.muscles||[]).join(' · '))}</div>`}
-    <button class="pill" style="left:10px" onclick="openHow(${i})">Cómo hacerlo</button><button class="pill" style="right:10px" onclick="swapEx(${i})">Cambiar</button></div>
-  <div class="fs-info"><div class="l">Ejercicio ${i+1} de ${w.exercises.length} · ${esc((e.muscles||[]).join(' · '))}</div><div class="fs-name">${esc(e.name)}</div>
-  <div class="l">${allDone?'Ejercicio completado':`Serie <b style="color:var(--text)">${j+1}</b> de ${e.sets.length}`} · objetivo ${esc(e.target)}${e.load?' · '+esc(e.load):''}</div>
-  ${e.goal_today?`<div class="l" style="color:var(--green)">Hoy: ${esc(e.goal_today)}</div>`:''}${e.last?`<div class="l">Última: ${esc(e.last)}</div>`:''}</div>
-  <div class="stepper"><button class="st" onclick="fsStep(-1)">−</button><div class="st-v"><span id="fsReps">${esc(s.reps||0)}</span><small>${e.type==='time'?'segundos':'repeticiones'}</small></div><button class="st" onclick="fsStep(1)">+</button></div>
-  <div class="fs-load"><span>Carga</span><input id="fsLoad" value="${esc(s.load)}" placeholder="${esc(String(e.load||'').length<=12?e.load||'—':'—')}" oninput="fsLoadSet(this.value)"></div>
-  <button class="fs-done" onclick="fsDone()">${allDone?'Siguiente ejercicio':'Serie hecha'}</button>
-  <div class="fs-nav"><button onclick="fsGo(-1)">‹ Anterior</button><button onclick="fsGo(1)">Siguiente ›</button></div>`;
+  const CHECK='<svg viewBox="0 0 24 24" style="width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  b.innerHTML=`<div class="fs-media">${im.length?`<img src="${im[0]}" alt="">${im[1]?`<img class="b" src="${im[1]}" alt="">`:''}`:`<div class="fs-ph" style="align-items:flex-start;padding-top:28%">${esc((e.muscles||[]).join(" · "))}</div>`}<div class="fs-shade"></div>
+    <div class="fs-title"><div class="n">${i+1} / ${w.exercises.length}</div><div class="t">${esc(e.name)}</div></div>
+    <button class="fs-ib" style="left:12px" onclick="openHow(${i})" aria-label="Cómo hacerlo">i</button><button class="fs-ib" style="right:12px" onclick="swapEx(${i})" aria-label="Cambiar ejercicio">⇄</button></div>
+  <div class="dotsrow"><button onclick="fsGo(-1)" aria-label="Anterior">‹</button><div class="dots">${e.sets.map((x,k)=>`<i class="${x.done?'d':(k===j&&!allDone)?'c':''}"></i>`).join('')}</div><button onclick="fsGo(1)" aria-label="Siguiente">›</button></div>
+  <div class="stepper"><button class="st" onclick="fsStep(-1)">−</button><div class="st-v"><span id="fsReps">${esc(s.reps||0)}</span><small>${e.type==='time'?'seg':'reps'} · objetivo ${esc(e.target)}</small></div><button class="st" onclick="fsStep(1)">+</button></div>
+  <input class="loadchip" value="${esc(s.load)}" placeholder="${esc(String(e.load||'').length<=14&&e.load?e.load:'+ carga')}" oninput="fsLoadSet(this.value)">
+  <button class="fs-done" onclick="fsDone()">${allDone?'Siguiente ejercicio':CHECK+' Hecho'}</button>`;
 }
 function fsStep(d){const e=S.active.exercises[S.active.fs.i],s=e.sets[curSet(e)],step=e.type==='time'?5:1;s.reps=String(Math.max(0,(num(s.reps)||0)+d*step));const el=$('#fsReps');el.textContent=s.reps;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');click();saveSoon()}
 function fsLoadSet(v){const e=S.active.exercises[S.active.fs.i];e.sets[curSet(e)].load=v;saveSoon()}
@@ -483,17 +502,18 @@ function fsGo(d){const w=S.active,n=w.exercises.length;const k=w.fs.i+d;if(k<0||
 function fsDone(){
   const w=S.active,i=w.fs.i,e=w.exercises[i];unlockAudio();
   if(e.sets.every(x=>x.done)){const k=w.exercises.findIndex(x=>x.sets.some(s=>!s.done));if(k<0){w.fs.phase='done';chime(true);save();return fsRender('fadein')}w.fs.i=k;save();return fsRender('l')}
-  const j=curSet(e);e.sets[j].done=true;if(e.sets[j].reps==='')e.sets[j].reps=firstNum(e.target);chime();
+  const j=curSet(e);e.sets[j].done=true;if(e.sets[j].reps==='')e.sets[j].reps=firstNum(e.target);chime();flash();
   const nextIdx=e.sets.some(s=>!s.done)?i:w.exercises.findIndex(x=>x.sets.some(s=>!s.done));
   if(nextIdx<0){w.fs.phase='done';chime(true);save();return fsRender('fadein')}
   const sec=+e.rest_sec||90;w.fs={i:nextIdx,phase:'rest',restEnd:Date.now()+sec*1000,restTotal:sec,from:i};save();fsRender('fadein');startFsRest();
 }
+function flash(){const f=$('#flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');setTimeout(()=>f.classList.remove('on'),720)}
 function fsRestHtml(){
   const w=S.active,e=w.exercises[w.fs.i],j=curSet(e),same=w.fs.from===w.fs.i,C=2*Math.PI*130;
-  return `<div class="rest"><div class="kicker">Descanso</div>
-  <div class="ring"><svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="130" fill="none" stroke="#232323" stroke-width="14"/><circle id="ringP" cx="150" cy="150" r="130" fill="none" stroke="var(--green)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><div class="n"><b id="restN">${mmss(w.fs.restTotal)}</b><span>de ${fmtRest(w.fs.restTotal)}</span></div></div>
+  return `<div class="rest"><div style="font-size:20px;color:var(--mute)">Descanso</div>
+  <div class="ring" id="ring"><svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="130" fill="none" stroke="#232323" stroke-width="14"/><circle id="ringP" cx="150" cy="150" r="130" fill="none" stroke="var(--green)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><div class="n"><b id="restN">${mmss(w.fs.restTotal)}</b></div></div>
   <div class="adj"><button onclick="restAdj(-15)">−15 s</button><button onclick="restAdj(15)">+15 s</button></div>
-  <button class="nextup" onclick="restSkip()">${thumbHtml(e)}<div class="grow"><div class="small mute">Siguiente</div><div style="font-weight:600">${same?`Serie ${j+1} de ${e.sets.length}`:esc(e.name)}</div><div class="small mute">${esc(e.target)}${e.load?' · '+esc(e.load):''}</div></div></button>
+  <button class="nextup" onclick="restSkip()">${thumbHtml(e).replace('class="thumb"','class="thumb" style="width:76px;height:76px;border-radius:16px"')}<div class="grow"><div style="font-size:15px;color:var(--mute)">Siguiente</div><div style="font-size:21px;font-weight:600;letter-spacing:-.015em">${same?`Serie ${j+1} de ${e.sets.length}`:esc(e.name)}</div></div></button>
   <button class="skip" onclick="restSkip()">Saltar descanso</button></div>`;
 }
 function startFsRest(){clearInterval(restIv);lastBeep=-1;restIv=setInterval(restTick,100);restTick()}
@@ -502,7 +522,7 @@ function restTick(){
   const left=(w.fs.restEnd-Date.now())/1000,C=2*Math.PI*130,p=$('#ringP'),n=$('#restN');
   if(p)p.setAttribute('stroke-dashoffset',C*(1-Math.max(0,left)/w.fs.restTotal));
   if(n)n.textContent=mmss(Math.ceil(Math.max(0,left)));
-  const s=Math.ceil(left);if(s<=3&&s>0&&s!==lastBeep){lastBeep=s;beep(1,880,.08)}
+  const s=Math.ceil(left),rg=$('#ring');if(rg)rg.classList.toggle('hot',s<=3&&s>0);if(s<=3&&s>0&&s!==lastBeep){lastBeep=s;beep(1,880,.08)}
   if(left<=0){clearInterval(restIv);beep(1,1320,.35);if(navigator.vibrate)navigator.vibrate([200,80,200]);w.fs.phase='set';save(true);fsRender('fadein')}
 }
 function restAdj(d){const w=S.active;w.fs.restEnd+=d*1000;w.fs.restTotal=Math.max(5,w.fs.restTotal+d);restTick()}
@@ -530,17 +550,28 @@ function finish(){
 }
 function discard(){if(!discardArm){discardArm=true;toast('Pulsa otra vez para descartar');setTimeout(()=>discardArm=false,3000);return}discardArm=false;S.active=null;save();stopRest();releaseWake();go('entrenar')}
 
-/* ---------- sonido ---------- */
-let AC;
+/* ---------- sonido (elemento <audio> + WAV generados: más fiable en iPhone) ---------- */
+function wav(notes){
+  const sr=22050,len=Math.ceil(sr*(Math.max(...notes.map(n=>n[1]+n[2]))+.06)),data=new Float32Array(len);
+  notes.forEach(([f,t0,d,v])=>{const s0=Math.floor(t0*sr),n=Math.floor(d*sr);for(let i=0;i<n;i++){const t=i/sr,env=Math.min(1,i/(sr*.006))*Math.exp(-3*t/d);const k=s0+i;if(k<len)data[k]+=Math.sin(2*Math.PI*f*t)*env*v}});
+  const buf=new ArrayBuffer(44+len*2),dv=new DataView(buf),w=(o,x)=>{for(let i=0;i<x.length;i++)dv.setUint8(o+i,x.charCodeAt(i))};
+  w(0,'RIFF');dv.setUint32(4,36+len*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,sr,true);dv.setUint32(28,sr*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,len*2,true);
+  for(let i=0;i<len;i++)dv.setInt16(44+i*2,Math.max(-1,Math.min(1,data[i]))*32767,true);
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+const SPECS={silent:[[0,0,.05,0]],tick:[[880,0,.12,.8]],go:[[1320,0,.45,.9]],go2:[[880,0,.16,.8],[880,.28,.16,.8]],run:[[1040,0,.16,.9],[1040,.28,.16,.9],[1040,.56,.16,.9]],walk:[[620,0,.55,.9]],chime:[[660,0,.3,.8],[990,.12,.4,.8]],fanfare:[[523,0,.5,.7],[659,.12,.5,.7],[784,.24,.5,.7],[1047,.36,.8,.7]]};
+const SURL={};let PLAYER=null,audioReady=false;
+function setSession(){try{if(navigator.audioSession)navigator.audioSession.type=S.settings.loud?'playback':'transient'}catch(e){}}
 function unlockAudio(){
-  try{if(navigator.audioSession&&navigator.audioSession.type!=='transient')navigator.audioSession.type='transient'}catch(e){}
-  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume();if(!AC._u){const b=AC.createBuffer(1,1,22050),src=AC.createBufferSource();src.buffer=b;src.connect(AC.destination);src.start(0);AC._u=1}}catch(e){}
+  setSession();if(!PLAYER){for(const k in SPECS)SURL[k]=wav(SPECS[k]);PLAYER=new Audio();PLAYER.setAttribute('playsinline','');PLAYER.preload='auto'}
+  if(audioReady)return;PLAYER.src=SURL.silent;const p=PLAYER.play();if(p&&p.then)p.then(()=>{audioReady=true}).catch(()=>{});else audioReady=true;
 }
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,unlockAudio,{passive:true}));
-function tone(f,t0,d,vol=.6,type='sine'){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+t0;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+d);o.start(t);o.stop(t+d+.05)}
-function beep(n=1,f=880,d=.15){try{unlockAudio();for(let i=0;i<n;i++)tone(f,i*(d+.12),d)}catch(e){}if(navigator.vibrate)navigator.vibrate(200)}
-function click(){try{unlockAudio();tone(1800,0,.03,.15,'triangle')}catch(e){}}
-function chime(big){try{unlockAudio();const notes=big?[523,659,784,1047]:[660,990];notes.forEach((f,i)=>tone(f,i*.11,big?.5:.28,.55))}catch(e){}if(navigator.vibrate)navigator.vibrate(big?[100,60,100,60,200]:60)}
+function play(k){if(!PLAYER)unlockAudio();try{PLAYER.pause();PLAYER.src=SURL[k];PLAYER.currentTime=0;const p=PLAYER.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+function beep(n=1,f=880,d=.15){play(f>=1300?'go':n>=3?'run':n===2?'go2':d>=.4?'walk':'tick');if(navigator.vibrate)navigator.vibrate(200)}
+function click(){}
+function chime(big){play(big?'fanfare':'chime');if(navigator.vibrate)navigator.vibrate(big?[100,60,100,60,200]:60)}
+function testSound(){unlockAudio();setTimeout(()=>play('chime'),80)}
 let restEnd=0,restInt;
 function startRest(sec){restEnd=Date.now()+sec*1000;clearInterval(restInt);$('#timer').style.display='flex';tickRest();restInt=setInterval(tickRest,250)}
 function tickRest(){const l=Math.ceil((restEnd-Date.now())/1000);if(l<=0){clearInterval(restInt);beep(2);$('#timerVal').textContent='¡Vamos!';setTimeout(()=>{if(Date.now()>=restEnd)$('#timer').style.display='none'},2500);return}$('#timerVal').textContent=mmss(l)}
@@ -816,6 +847,10 @@ function renderAjustes(){
   <label>Modelo para entrenos</label><select id="s_wmodel">${[['claude-haiku-5-5','Haiku 5.5 · rápido'],['claude-sonnet-5-5','Sonnet 5.5 · más elaborado']].map(([v,l])=>`<option value="${v}" ${st.workModel===v?'selected':''}>${l}</option>`).join('')}</select>
   <label>Modelo para coach y comidas</label><select id="s_model">${[['claude-sonnet-5-5','Sonnet 5.5 · recomendado'],['claude-haiku-5-5','Haiku 5.5 · más barato'],['claude-opus-5-5','Opus 5.5 · máxima calidad']].map(([v,l])=>`<option value="${v}" ${st.model===v?'selected':''}>${l}</option>`).join('')}</select>
   <button class="btn sec" id="testBtn" onclick="testKey()"><span>Guardar y probar conexión</span>${ARROW}</button>
+  <div class="sec"><span>Sonido</span></div>
+  <div class="field"><span>Sonar aunque el iPhone esté en silencio</span><input type="checkbox" id="s_loud" ${st.loud?'checked':''} style="width:26px;height:26px;-webkit-appearance:checkbox;appearance:auto;flex:none" onchange="S.settings.loud=this.checked;save(true);setSession()"></div>
+  <p class="small mute">Si lo activas, los avisos suenan con el modo silencio puesto, pero pueden pausar tu música. Sin activarlo, la música baja un momento y sigue.</p>
+  <button class="btn sec" onclick="testSound()"><span>Probar sonido</span>${ARROW}</button>
   <div class="sec"><span>Perfil</span></div>
   <div class="field"><span>Edad</span><input id="p_age" inputmode="numeric" value="${esc(p.age)}"></div><div class="field"><span>Altura (cm)</span><input id="p_height" inputmode="numeric" value="${esc(p.height)}"></div>
   <label>Objetivo</label><textarea id="p_goal" rows="3">${esc(p.goal)}</textarea><label>Salud y limitaciones</label><textarea id="p_health" rows="4">${esc(p.health)}</textarea><label>Nivel actual</label><textarea id="p_level" rows="4">${esc(p.level)}</textarea>
@@ -831,10 +866,10 @@ function renderAjustes(){
   <button class="btn sec" onclick="readSettings();save(true);syncNow()"><span>Guardar y sincronizar ahora</span>${ARROW}</button>
   <button class="btn ghost" onclick="restoreSync()">Cargar datos desde la hoja</button>
   <div class="sec"><span>Apple Watch y Salud</span></div>
-  <p class="small mute">El atajo «Forja Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
+  <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
   <details><summary>Importar un archivo antiguo</summary><p class="small mute">Solo para cargar un archivo de datos de una versión anterior.</p><button class="btn sec c" onclick="$('#impFile').click()">Elegir archivo</button></details>
   <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importFile(this.files[0])">
-  <p class="small dim" style="text-align:center;margin-top:24px">Forja v3.2 · ilustraciones: free-exercise-db (dominio público)</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.3 · ilustraciones: free-exercise-db (dominio público)</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
