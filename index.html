@@ -231,13 +231,14 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='forja.v1';
 const DEFAULT={
-  settings:{apiKey:'',model:'claude-sonnet-5-5',workModel:'claude-haiku-5-5',syncUrl:'',syncToken:'',lastSync:0},
+  settings:{apiKey:'',model:'claude-haiku-5-5',workModel:'claude-haiku-5-5',syncUrl:'',syncToken:'',lastSync:0},
   profile:{age:'',sex:'',height:'',goal:'',health:'',level:'',
     equipment:{casa:'',gym:'Gimnasio completo: barras, rack, mancuernas, máquinas, poleas, banco.',nada:'Sin material: solo peso corporal.'}},
   targets:{kcal:3000,p:150,c:420,f:75},
   metrics:[],workouts:[],meals:[],health:[],chat:[],active:null,setup:null,lib:{}
 };
 let S=load(),tab='hoy';
+if(!S.settings.costMig){S.settings.model='claude-haiku-5-5';S.settings.workModel='claude-haiku-5-5';S.settings.costMig=1;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let setup=S.setup||{loc:'casa',min:45,type:'Auto',notes:'',extra:''};
 if(![15,30,45,60].includes(setup.min))setup.min=45;
 function load(){
@@ -331,21 +332,22 @@ async function claude({system=SYS,messages,max_tokens=3000,tools,model}){
   catch(e){clearTimeout(to);throw new Error(e.name==='AbortError'?'Claude tardó demasiado. Inténtalo otra vez.':'Sin conexión con Claude. Revisa tu internet.')}
   clearTimeout(to);
   const j=await r.json().catch(()=>({}));
+  if(j.usage){const mk=today().slice(0,7);S.usage=S.usage||{};const u=S.usage[mk]=S.usage[mk]||{i:0,o:0,n:0};u.i+=(j.usage.input_tokens||0)+(j.usage.cache_read_input_tokens||0);u.o+=j.usage.output_tokens||0;u.n++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
   if(!r.ok)throw new Error((j.error&&j.error.message)||('Error '+r.status));
   return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
 }
 function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<0)throw new Error('Respuesta inesperada, inténtalo otra vez');return JSON.parse(t.slice(a,b+1))}
-function context(){
+function context(full=true){
   const p=S.profile,T=S.targets,tot=dayTotals(today());
   const latest={};[...S.metrics].sort(byDateDesc).forEach(m=>Object.entries(m).forEach(([k,v])=>{if(k!=='date'&&k!=='stress'&&v!==''&&v!=null&&latest[k]==null)latest[k]=v+' ('+m.date+')'}));
-  const recent=S.workouts.filter(w=>daysAgo(w.date)<=21).sort(byDateDesc).map(w=>{
+  const recent=S.workouts.filter(w=>daysAgo(w.date)<=(full?14:5)).sort(byDateDesc).map(w=>{
     const ex=w.exercises.map(e=>`${e.name} [${((e.muscles&&e.muscles.length)?e.muscles:inferMuscles(e.name)).join('/')}] ${e.sets.filter(s=>s.done!==false).map(s=>fmtSet(s,e)).join(', ')}`).join('; ');
     return `- ${w.date.slice(0,10)} (hace ${daysAgo(w.date)} d) [${locName(w.location)}${w.minutes?', '+w.minutes+' min':''}${w.rpe?', RPE '+w.rpe:''}] ${w.title}: ${ex}${w.run?(ex?' + ':'')+runSummary(w.run):''}${w.notes?' | Notas: '+w.notes:''}`}).join('\n')||'(ninguno)';
   const h={};[...S.workouts].sort((a,b)=>a.date<b.date?-1:1).forEach(w=>w.exercises.forEach(e=>{const s=e.sets.filter(x=>x.done!==false);if(s.length)h[e.name]={d:w.date.slice(0,10),s:s.map(x=>fmtSet(x,e)).join(', ')}}));
-  const hist=Object.entries(h).sort((a,b)=>a[1].d<b[1].d?1:-1).slice(0,45).map(([n,v])=>`- ${n}: ${v.s} (${v.d})`).join('\n');
+  const hist=Object.entries(h).sort((a,b)=>a[1].d<b[1].d?1:-1).slice(0,full?30:0).map(([n,v])=>`- ${n}: ${v.s} (${v.d})`).join('\n');
   const runs=S.workouts.filter(w=>w.run).sort(byDateDesc).slice(0,5).map(w=>`- ${w.date.slice(0,10)}: ${runSummary(w.run)}`).join('\n')||'(ninguna)';
   const lg=lastByGroup();
-  const health=S.health.slice(-7).map(x=>`- ${x.date}: `+Object.entries(x).filter(([k])=>k!=='date').map(([k,v])=>`${{steps:'pasos',sleepH:'sueño h',restHR:'pulso reposo',hrv:'HRV ms',activeKcal:'kcal activas',vo2max:'VO2max'}[k]||k}=${v}`).join(', ')).join('\n')||'(sin datos)';
+  const health=S.health.slice(full?-4:-1).map(x=>`- ${x.date}: `+Object.entries(x).filter(([k])=>k!=='date').map(([k,v])=>`${{steps:'pasos',sleepH:'sueño h',restHR:'pulso reposo',hrv:'HRV ms',activeKcal:'kcal activas',vo2max:'VO2max'}[k]||k}=${v}`).join(', ')).join('\n')||'(sin datos)';
   return `FECHA Y HORA: ${fmtDateLong(new Date())}, ${new Date().toTimeString().slice(0,5)}
 PERFIL: ${p.age} años, ${p.sex}, ${p.height} cm. Objetivo: ${p.goal}
 SALUD / LIMITACIONES (OBLIGATORIO RESPETAR): ${p.health}
@@ -354,13 +356,13 @@ OBJETIVOS NUTRICIÓN DIARIOS: ${T.kcal} kcal, proteína ${T.p} g, carbohidratos 
 COMIDO HOY: ${Math.round(tot.kcal)} kcal, P ${Math.round(tot.p)} g, C ${Math.round(tot.c)} g, G ${Math.round(tot.f)} g
 MEDIDAS MÁS RECIENTES: ${Object.entries(latest).map(([k,v])=>({weight:'peso kg',waist:'cintura cm',chest:'pecho cm',arm:'brazo cm',thigh:'muslo cm'}[k]||k)+' '+v).join(', ')||'(sin datos)'}
 DÍAS DESDE EL ÚLTIMO TRABAJO POR GRUPO: ${GROUPS.map(g=>g+' '+(lg[g]?daysAgo(lg[g])+' d':'nunca')).join(', ')}
-ENTRENOS ÚLTIMOS 21 DÍAS:
-${recent}
+ENTRENOS RECIENTES:
+${recent}${full?`
 ÚLTIMO RENDIMIENTO POR EJERCICIO:
 ${hist||'(sin datos)'}
 ÚLTIMAS CARRERAS:
-${runs}
-APPLE WATCH (últimos días):
+${runs}`:''}
+APPLE WATCH:
 ${health}`;
 }
 
@@ -485,8 +487,7 @@ function closeSheet(){$('#sheet').classList.remove('on')}
 async function swapEx(i){
   const w=S.active,e=w.exercises[i];toast('Buscando alternativa…');
   try{
-    const r=parseJSON(await claude({model:S.settings.workModel,max_tokens:800,messages:[{role:'user',content:`${context()}
-
+    const r=parseJSON(await claude({model:S.settings.workModel,max_tokens:500,messages:[{role:'user',content:`SALUD / LIMITACIONES: ${S.profile.health||'ninguna'}. Última vez de este ejercicio: ${e.last||'—'}.
 Entreno ahora en ${locName(w.location)} (material: ${equipFor(w.location)}). Sustituye «${e.name}» (${(e.muscles||[]).join(', ')}) por otro ejercicio que trabaje lo mismo con ese material. Ejercicios de hoy: ${w.exercises.map(x=>x.name).join(', ')}. Notas: ${w.notes||setup.notes||'ninguna'}.
 Sé breve. Responde SOLO JSON: {"name":"","en":"nombre estándar en inglés","muscles":[""],"type":"reps|time","sets":3,"target":"8-10","rest":90,"load":"","goal":""}`}]}));
     await exdbLoad();const done=e.sets.filter(s=>s.done);
@@ -722,7 +723,7 @@ function renderComida(){
   <div class="panel"><h2>Proteína</h2><div class="small mute">Gramos al día · ${protT} de ${wk.length||7} días en objetivo</div>${barChart(nut.map(d=>({label:d.label,value:d.p})),{color:C.blue,target:T.p,unit:' g',every:2})}</div>`;
 }
 function compress(src,max,q=.8){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const s=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};img.onerror=()=>rej(new Error('No pude leer la imagen'));img.src=src})}
-async function foodPhoto(file){if(!file)return;try{const url=URL.createObjectURL(file);const big=await compress(url,1024,.8);const th=await compress(url,160,.7);URL.revokeObjectURL(url);analyzeFood(big,th)}catch(e){toast(e.message)}}
+async function foodPhoto(file){if(!file)return;try{const url=URL.createObjectURL(file);const big=await compress(url,800,.8);const th=await compress(url,160,.7);URL.revokeObjectURL(url);analyzeFood(big,th)}catch(e){toast(e.message)}}
 function foodText(){if(!foodNote.trim())return toast('Escribe qué has comido');analyzeFood(null,null)}
 async function analyzeFood(img,thumb){
   const b=$(img?'#foodBtn':'#foodTxt'),old=b.innerHTML;b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Analizando</span>';
@@ -733,7 +734,7 @@ async function analyzeFood(img,thumb){
 ${img?'Analiza la foto de mi comida.'+(foodNote?' Detalles: '+foodNote:''):'Analiza esta comida: '+foodNote}
 Identifica cada alimento, estima los gramos de forma realista (usa el plato y los cubiertos como referencia, cuenta aceites y salsas) y calcula kcal y macros.
 Responde SOLO JSON: {"name":"nombre corto del plato","items":[{"name":"","g":N,"kcal":N,"p":N,"c":N,"f":N}],"confidence":"alta|media|baja","advice":"1 frase: cómo encaja con mis objetivos de hoy"}`});
-    const r=parseJSON(await claude({max_tokens:1500,messages:[{role:'user',content}]}));
+    const r=parseJSON(await claude({max_tokens:900,messages:[{role:'user',content}]}));
     r.items=(r.items||[]).map(it=>({name:it.name,g:+it.g||100,g0:+it.g||100,base:{kcal:+it.kcal||0,p:+it.p||0,c:+it.c||0,f:+it.f||0}}));
     foodDraft={...r,thumb};render();
   }catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=old}
@@ -759,7 +760,7 @@ function delMeal(id){if(!armed(id))return;S.meals=S.meals.filter(m=>m.id!==id);s
 async function foodSuggest(){
   const b=$('#adviceBtn');b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Pensando</span>';
   const usual=quickDishes(12).map(d=>`${d.name} (${Math.round(d.kcal)} kcal, P${Math.round(d.p)})`).join('; ')||'(aún ninguno)',eaten=S.meals.filter(m=>m.date===today()).map(m=>m.name).join('; ')||'nada';
-  try{foodAdvice=await claude({max_tokens:700,messages:[{role:'user',content:`${context()}\n\nYA COMIDO HOY: ${eaten}\nMIS PLATOS HABITUALES A ESTA HORA (de más a menos probable): ${usual}\n\n¿Qué me conviene comer ahora? Prioriza mis platos habituales a esta hora. NO sugieras nada cuyo ingrediente principal ya haya comido hoy. Da 2-3 opciones concretas con cantidades y macros. Máximo 90 palabras, sin introducción.`}]});render()}
+  try{foodAdvice=await claude({max_tokens:450,messages:[{role:'user',content:`${context(false)}\n\nYA COMIDO HOY: ${eaten}\nMIS PLATOS HABITUALES A ESTA HORA (de más a menos probable): ${usual}\n\n¿Qué me conviene comer ahora? Prioriza mis platos habituales a esta hora. NO sugieras nada cuyo ingrediente principal ya haya comido hoy. Da 2-3 opciones concretas con cantidades y macros. Máximo 90 palabras, sin introducción.`}]});render()}
   catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=`<span>¿Qué me conviene comer ahora?</span>${ARROW}`}
 }
 
@@ -845,11 +846,12 @@ function renderCoach(){
 async function sendChat(){
   const v=$('#chatIn').value.trim();if(!v)return;
   S.chat.push({role:'user',content:v});save();render();const b=$('#chatBtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';$('#chat').insertAdjacentHTML('beforeend','<div class="msg a mute" id="typing"><span class="spin"></span>&nbsp; Pensando…</div>');chatBottom();
-  const msgs=S.chat.slice(-12).map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();
-  const sys=SYS+'\nResponde breve y práctico (se lee en el móvil). Si necesitas información actual, busca en internet.\n\nDATOS ACTUALES DEL USUARIO:\n'+context();
+  const msgs=S.chat.slice(-8).map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  const web=/busca|internet|web|precio|cuesta|actual|noticia|estudio|investigaci|últim|ultim|link|enlace/i.test(v);
+  const sys=SYS+'\nResponde breve y práctico (se lee en el móvil).'+(web?' Si necesitas información actual, busca en internet.':'')+'\n\nDATOS DEL USUARIO:\n'+context(false);
   try{
-    let a;try{a=await claude({system:sys,max_tokens:2000,messages:msgs,tools:[{type:'web_search_20250305',name:'web_search',max_uses:3}]})}
-    catch(e){if(/tool|web_search/i.test(e.message))a=await claude({system:sys,max_tokens:2000,messages:msgs});else throw e}
+    let a;try{a=await claude({system:sys,max_tokens:900,messages:msgs,tools:web?[{type:'web_search_20250305',name:'web_search',max_uses:1}]:undefined})}
+    catch(e){if(/tool|web_search/i.test(e.message))a=await claude({system:sys,max_tokens:900,messages:msgs});else throw e}
     S.chat.push({role:'assistant',content:a||'(sin respuesta)'});
   }catch(e){S.chat.pop();toast(e.message,5000)}
   S.chat=S.chat.slice(-40);save();render();
@@ -899,8 +901,9 @@ function renderAjustes(){
   return hdr('Configuración','Ajustes',`<button class="icon-btn" onclick="go('hoy')">✕</button>`)+`
   <div class="sec"><span>Claude</span></div>
   <input type="password" id="s_key" value="${esc(st.apiKey)}" placeholder="API key (sk-ant-…)" autocomplete="off" autocapitalize="off">
-  <label>Modelo para entrenos</label><select id="s_wmodel">${[['claude-haiku-5-5','Haiku 5.5 · rápido'],['claude-sonnet-5-5','Sonnet 5.5 · más elaborado']].map(([v,l])=>`<option value="${v}" ${st.workModel===v?'selected':''}>${l}</option>`).join('')}</select>
-  <label>Modelo para coach y comidas</label><select id="s_model">${[['claude-sonnet-5-5','Sonnet 5.5 · recomendado'],['claude-haiku-5-5','Haiku 5.5 · más barato'],['claude-opus-5-5','Opus 5.5 · máxima calidad']].map(([v,l])=>`<option value="${v}" ${st.model===v?'selected':''}>${l}</option>`).join('')}</select>
+  <label>Modelo para entrenos</label><select id="s_wmodel">${[['claude-haiku-5-5','Haiku 5.5 · rápido y barato (recomendado)'],['claude-sonnet-5-5','Sonnet 5.5 · más elaborado']].map(([v,l])=>`<option value="${v}" ${st.workModel===v?'selected':''}>${l}</option>`).join('')}</select>
+  <label>Modelo para coach y comidas</label><select id="s_model">${[['claude-haiku-5-5','Haiku 5.5 · más barato (recomendado)'],['claude-sonnet-5-5','Sonnet 5.5 · más preciso'],['claude-opus-5-5','Opus 5.5 · máxima calidad, mucho más caro']].map(([v,l])=>`<option value="${v}" ${st.model===v?'selected':''}>${l}</option>`).join('')}</select>
+  ${(()=>{const u=(S.usage||{})[today().slice(0,7)];return u?`<p class="small mute">Este mes: ${u.n} llamadas · ${fmtNum(u.i/1000)}k tokens de entrada · ${fmtNum(u.o/1000)}k de salida. El gasto exacto lo ves en console.anthropic.com.</p>`:''})()}
   <button class="btn sec" id="testBtn" onclick="testKey()"><span>Guardar y probar conexión</span>${ARROW}</button>
   <div class="sec"><span>Sonido</span></div>
   <div class="field"><span>Sonar aunque el iPhone esté en silencio</span><input type="checkbox" id="s_loud" ${st.loud?'checked':''} style="width:26px;height:26px;-webkit-appearance:checkbox;appearance:auto;flex:none" onchange="S.settings.loud=this.checked;save(true);setSession()"></div>
@@ -924,7 +927,7 @@ function renderAjustes(){
   <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
   <details><summary>Importar un archivo antiguo</summary><p class="small mute">Solo para cargar un archivo de datos de una versión anterior.</p><button class="btn sec c" onclick="$('#impFile').click()">Elegir archivo</button></details>
   <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importFile(this.files[0])">
-  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.6.2 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.7 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -954,7 +957,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.6.2';
+const APP_VERSION='3.7';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
