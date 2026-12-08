@@ -407,7 +407,7 @@ function renderHoy(){
   const t=dayTotals(today()),T=S.targets,h=S.health[S.health.length-1],lg=lastByGroup(),rem=Math.round(T.kcal-t.kcal),lastW=[...S.workouts].sort(byDateDesc)[0];
   return hdr(fmtDateLong(new Date()),'Hoy',`<button class="icon-btn" onclick="go('ajustes')" aria-label="Ajustes">${GEAR}</button>`)+`
   ${!S.settings.apiKey?`<div class="warnbox">Añade tu API key en <a href="#" onclick="go('ajustes');return false">Ajustes</a> para activar el coach.</div>`:''}
-  ${!S.profile.goal?`<div class="warnbox">Primera vez: Ajustes → Copia de seguridad → «Importar copia» con tu archivo de datos.</div>`:''}
+  ${!S.settings.syncUrl?`<div class="warnbox">Conecta tu hoja de Google en Ajustes para cargar tus datos.</div>`:''}
   <div class="tiles">
     ${S.active?`<button class="tile green span2" onclick="go('entrenar');fsOpen()"><span class="l">Sesión en curso</span><span class="ic">${ARROW}</span><span class="v">${esc(S.active.title)}</span></button>`
     :`<button class="tile green span2" onclick="go('entrenar')"><span class="l">Sesión adaptada a tu tiempo y lugar</span><span class="ic">${ARROW}</span><span class="v">Entrenar</span></button>`}
@@ -951,9 +951,7 @@ function renderAjustes(){
   <button class="btn ghost" onclick="restoreSync()">Cargar datos desde la hoja</button>
   <div class="sec"><span>Apple Watch y Salud</span></div>
   <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
-  <details><summary>Importar un archivo antiguo</summary><p class="small mute">Solo para cargar un archivo de datos de una versión anterior.</p><button class="btn sec c" onclick="$('#impFile').click()">Elegir archivo</button></details>
-  <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importFile(this.files[0])">
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.9 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.9.1 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -983,7 +981,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.9';
+const APP_VERSION='3.9.1';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
