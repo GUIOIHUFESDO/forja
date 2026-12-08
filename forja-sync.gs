@@ -22,10 +22,12 @@ function derivedToken() {
 
 function doPost(e) {
   const b = JSON.parse(e.postData.contents);
-  if (!b.data) { const raw = String(e.postData.contents).replace(/"token"\s*:\s*"[^"]*"/, '"token":"…"'); PROPS.setProperty('LAST_HEALTH', new Date().toISOString() + ' ' + (e.postData.type || '') + ' ' + raw.slice(0, 3000)); }
+  const hae = b.data && Array.isArray(b.data.metrics);   // app Health Auto Export
+  if (hae || !b.data) PROPS.setProperty('LAST_HEALTH', new Date().toISOString() + ' ' + String(e.postData.contents).replace(/"token"\s*:\s*"[^"]*"/, '"token":"…"').slice(0, 1500));
+  if (!b.token && e.parameter && e.parameter.token) b.token = e.parameter.token;
   // Dispositivo nuevo: se registra, pero si la hoja ya tiene datos NO se sobrescribe; la app los carga primero.
   const migrating = !SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil');
-  if ((!PROPS.getProperty('TOKEN') || migrating) && b.data && b.token && String(b.token).length >= 24 && String(b.token) !== PROPS.getProperty('TOKEN')) {
+  if (!hae && (!PROPS.getProperty('TOKEN') || migrating) && b.data && b.token && String(b.token).length >= 24 && String(b.token) !== PROPS.getProperty('TOKEN')) {
     PROPS.setProperty('TOKEN', String(b.token));
     if (hasData()) return out({ ok: true, registered: true });
   }
@@ -34,7 +36,8 @@ function doPost(e) {
   if (b.newToken) { if (String(b.newToken).length < 24) return out({ ok: false, error: 'Código nuevo no válido' }); PROPS.setProperty('TOKEN', String(b.newToken)); return out({ ok: true, rotated: true }); }
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
-    if (b.data) { writeAll(b.data); cleanupOld(); }
+    if (hae) upsertHealth(haeRows(b.data.metrics));
+    else if (b.data) { writeAll(b.data); cleanupOld(); }
     else upsertHealth([b.health || b]);
     stamp();
     return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0) });
@@ -85,6 +88,23 @@ function writeAll(d) {
   if (old) SpreadsheetApp.getActiveSpreadsheet().deleteSheet(old);
 }
 
+// Health Auto Export: {data:{metrics:[{name, units, data:[{date, qty}]}]}} → filas por día
+function haeRows(metrics) {
+  const map = { step_count: 'steps', active_energy: 'activeKcal', resting_heart_rate: 'restHR', heart_rate_variability: 'hrv', weight_body_mass: 'weight' };
+  const days = {};
+  (metrics || []).forEach(m => {
+    const key = map[m.name]; if (!key) return;
+    (m.data || []).forEach(d => {
+      let q = d.qty != null ? d.qty : d.Avg; if (q == null || q === '') return; q = Number(q); if (!isFinite(q)) return;
+      if (key === 'activeKcal' && /kj/i.test(m.units || '')) q = q / 4.184;
+      if (key === 'weight' && /lb/i.test(m.units || '')) q = q * 0.4536;
+      const date = String(d.date || '').slice(0, 10); if (!date) return;
+      const r = days[date] = days[date] || { date: date };
+      if (key === 'steps' || key === 'activeKcal') r[key] = (r[key] || 0) + q; else r[key] = q;
+    });
+  });
+  return Object.keys(days).map(k => days[k]);
+}
 function upsertHealth(rows) {
   const sh = sheet('Salud'), cur = {};
   read('Salud').forEach(r => { cur[r['Fecha']] = r; });
@@ -92,10 +112,11 @@ function upsertHealth(rows) {
     if (!x) return;
     const date = x.date ? day(x.date) : Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     const r = cur[date] || { 'Fecha': date };
-    const set = (col, val, fix) => { const n = num(val); if (n != null) r[col] = fix ? fix(n) : n; };
+    const set = (col, val, fix) => { const n = num(val); if (n != null && n !== 0) r[col] = fix ? fix(n) : n; };
     const big = val => { if (val == null) return val; const m = String(val).match(/\d[\d.,]*/); return m ? m[0].replace(/[.,](?=\d{3}(\D|$))/g, '') : val; };
     set('Pasos', big(x.steps), Math.round); set('Sueño h', x.sleepH ?? x.sleep, sleepH); set('Pulso reposo', x.restHR, Math.round);
     set('HRV ms', x.hrv, Math.round); set('Kcal activas', big(x.activeKcal), Math.round); set('Peso kg', x.weight);
+    ['Pasos', 'Pulso reposo', 'HRV ms', 'Kcal activas', 'Peso kg'].forEach(c => { if (r[c] === 0 || r[c] === '0') r[c] = ''; });
     cur[date] = r;
   });
   const out = Object.keys(cur).sort().map(k => H.Salud.map(c => v(cur[k][c])));
