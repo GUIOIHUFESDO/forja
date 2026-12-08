@@ -886,13 +886,14 @@ async function sendChat(){
 /* ---------- SINCRONIZACIÓN: la hoja de Google es la base de datos ---------- */
 let syncT=null,syncing=false;
 function exportable(){return {workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets}}
+function syncErr(e){return /secreto/i.test(e.message)?'La hoja ya está conectada a otro dispositivo con otro código. En ese dispositivo ve a Ajustes → Otros dispositivos → «Copiar enlace de conexión» y ábrelo aquí.':'No se pudo conectar con la hoja: '+e.message}
 function ensureToken(){if(!S.settings.syncToken){const a=new Uint8Array(18);crypto.getRandomValues(a);S.settings.syncToken=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}}
 function scheduleSync(){if(!S.settings.syncUrl)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(true),5000)}
 async function syncNow(silent){
   const u=S.settings.syncUrl;if(!u){if(!silent)toast('Pega primero la URL del script');return}
   if(syncing)return;syncing=true;ensureToken();
   try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:S.settings.syncToken,data:exportable()})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');if(j.registered){S.settings.dirty=false;save(true);syncing=false;if(await pullSync(true)){toast('Datos cargados desde tu hoja');go('hoy')}else{render();toast('Dispositivo registrado, pero no se pudieron cargar los datos. Pulsa «Cargar datos desde la hoja».',6000)}return}S.settings.lastSync=Date.now();S.settings.dirty=false;save(true);if(!silent){toast('Guardado en tu hoja de Google');render()}}
-  catch(e){if(!silent)toast('No se pudo sincronizar: '+e.message,5000)}
+  catch(e){if(!silent)toast(syncErr(e),7000)}
   finally{syncing=false}
 }
 function applyRemote(d){
@@ -910,7 +911,7 @@ async function pullSync(force){
   try{const r=await fetch(u+'?token='+encodeURIComponent(tk));const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');if(!j.data){await syncNow(true);return false}
     applyRemote(j.data);S.settings.lastSync=Date.now();S.settings.dirty=false;save(true);
     const typing=document.activeElement&&document.activeElement.matches('input,textarea');if(!typing&&!$('#fs').classList.contains('on'))render();return true}
-  catch(e){if(force)toast('No se pudo leer la hoja: '+e.message,5000);return false}
+  catch(e){if(force)toast(syncErr(e),7000);return false}
 }
 let restoreArm=false;
 async function restoreSync(){
@@ -921,9 +922,67 @@ async function restoreSync(){
 function copyToken(){ensureToken();save(true);navigator.clipboard.writeText(S.settings.syncToken).then(()=>toast('Código copiado'),()=>toast('No se pudo copiar'))}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullSync()});
 
+
+/* ---------- CONEXIONES ---------- */
+const copyTxt=(t,msg)=>navigator.clipboard.writeText(t).then(()=>toast(msg),()=>toast('No se pudo copiar'));
+const okDot=on=>`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${on?'var(--green)':'var(--dim)'};margin-right:8px"></span>`;
+function syncSection(){
+  const st=S.settings,on=!!(st.syncUrl&&st.syncToken),ls=st.lastSync?new Date(st.lastSync).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'nunca';
+  const lastH=[...S.health].sort((a,b)=>a.date<b.date?1:-1)[0];
+  const copyBtn=(fn,l)=>`<button class="btn sec c" style="margin-top:8px" onclick="${fn}">${l}</button>`;
+  return `<div class="sec"><span>Conexiones</span></div>
+  <div class="panel">
+    <div class="kicker">1 · Hoja de Google</div>
+    <h2 style="font-size:20px;margin:6px 0 4px">${okDot(on)}${on?'Conectada':'Sin conectar'}</h2>
+    ${on?`<p class="small mute">Última sincronización: ${ls}. Todo se guarda solo en tu hoja «Forja»; si editas la hoja, lo verás aquí al abrir la app.</p>
+      <button class="btn sec" onclick="syncNow()"><span>Sincronizar ahora</span>${ARROW}</button>
+      <button class="btn ghost" onclick="restoreSync()">Traer de nuevo todo desde la hoja</button>
+      <details style="margin-top:6px"><summary class="small mute">Cambiar de script</summary>${connectForm()}</details>`
+    :`<p class="small mute">Pega el enlace de tu script «Forja Sync». Lo encuentras en Apps Script → Implementar → Gestionar implementaciones → URL de la aplicación web (acaba en <b>/exec</b>).</p>${connectForm()}`}
+  </div>
+  <div class="panel">
+    <div class="kicker">2 · Otros dispositivos (Mac, iPad…)</div>
+    ${on?`<p class="small mute">Copia este enlace, ábrelo en el otro dispositivo (envíatelo por AirDrop o Notas) y quedará conectado a tu hoja con todos tus datos. Es privado: quien lo tenga puede ver tus datos.</p>
+      ${copyBtn("copyTxt(setupLink(),'Enlace copiado. Ábrelo en el otro dispositivo.')",'Copiar enlace de conexión')}
+      <p class="small dim" style="margin-top:8px">La API key de Claude no va en el enlace: añádela allí en Ajustes.</p>`
+    :`<p class="small mute">Primero conecta la hoja (paso 1).</p>`}
+  </div>
+  <div class="panel">
+    <div class="kicker">3 · Salud y Apple Watch</div>
+    <h2 style="font-size:20px;margin:6px 0 4px">${okDot(!!lastH)}${lastH?'Últimos datos: '+fmtDate(lastH.date):'Sin datos todavía'}</h2>
+    ${on?`<p class="small mute">Un atajo del iPhone envía cada noche pasos, calorías activas, pulso en reposo, VFC y peso a tu hoja.</p>
+      <details><summary class="small">Cómo crear el atajo (5 min)</summary><ol class="small mute" style="padding-left:18px;line-height:1.55">
+        <li>App <b>Atajos</b> → <b>Automatización</b> → <b>+</b> → <b>Hora del día</b>: 23:30, diariamente, <b>Ejecutar de inmediato</b>.</li>
+        <li>Añade 5 veces <b>Buscar muestras de salud</b>: Pasos y Energía activa (fecha de inicio: hoy, después <b>Calcular estadísticas → Suma</b>); Frecuencia cardiaca en reposo, Variabilidad de la FC y Peso (ordenar por fecha, límite 1).</li>
+        <li>Añade <b>Obtener contenido de URL</b>: pega la URL de abajo, Método <b>POST</b>, Cuerpo <b>JSON</b>.</li>
+        <li>En el JSON crea estos campos de texto: <b>token</b> (pega el código de abajo), <b>steps</b>, <b>activeKcal</b>, <b>restHR</b>, <b>hrv</b>, <b>weight</b>, y en cada uno elige el resultado correspondiente.</li>
+        <li>Pulsa ▶ una vez para probar: debe responder <b>"ok": true</b> y aquí arriba verás la fecha de hoy.</li></ol></details>
+      ${copyBtn("copyTxt(S.settings.syncUrl,'URL copiada')",'Copiar URL')}
+      ${copyBtn("copyTxt(S.settings.syncToken,'Código copiado')",'Copiar código (token)')}`
+    :`<p class="small mute">Primero conecta la hoja (paso 1).</p>`}
+  </div>`;
+}
+function connectForm(){const st=S.settings;return `<input id="s_sync" value="${esc(st.syncUrl)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" style="margin-top:6px">
+  <label>Código secreto</label><input id="s_tok" value="" placeholder="${st.syncToken?'(se mantiene el actual)':'Déjalo vacío si es tu primer dispositivo'}" autocapitalize="off" autocorrect="off">
+  <p class="small dim">Si la app ya funciona en otro dispositivo, es más fácil usar allí «Copiar enlace de conexión».</p>
+  <button class="btn" onclick="connectSheet()"><span>Conectar</span>${ARROW}</button>`}
+async function connectSheet(){
+  const u=$('#s_sync').value.trim(),tk=$('#s_tok').value.trim();
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u))return toast('El enlace debe empezar por https://script.google.com y acabar en /exec',5000);
+  S.settings.syncUrl=u;if(tk)S.settings.syncToken=tk;S.settings.lastSync=0;save(true);
+  toast('Conectando…');
+  if(tk){if(await pullSync(true)){toast('Conectada. Datos cargados desde tu hoja');go('hoy');return}render();return}
+  await syncNow();render();
+}
+function setupLink(){return location.origin+location.pathname+'#conectar='+btoa(unescape(encodeURIComponent(JSON.stringify({u:S.settings.syncUrl,t:S.settings.syncToken}))))}
+function readSetupLink(){const m=location.hash.match(/#conectar=(.+)/);if(!m)return false;
+  try{const d=JSON.parse(decodeURIComponent(escape(atob(m[1]))));if(d.u&&d.t){S.settings.syncUrl=d.u;S.settings.syncToken=d.t;S.settings.dirty=false;S.settings.lastSync=0;save(true)}}catch(e){}
+  history.replaceState(null,'',location.pathname);return true}
+const SETUP_FROM_LINK=readSetupLink();
+
 /* ---------- AJUSTES ---------- */
 function renderAjustes(){
-  const p=S.profile,st=S.settings,T=S.targets,E=p.equipment,ls=st.lastSync?new Date(st.lastSync).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'nunca';
+  const p=S.profile,st=S.settings,T=S.targets,E=p.equipment;
   return hdr('Configuración','Ajustes',`<button class="icon-btn" onclick="go('hoy')">✕</button>`)+`
   <div class="sec"><span>Claude</span></div>
   <input type="password" id="s_key" value="${esc(st.apiKey)}" placeholder="API key (sk-ant-…)" autocomplete="off" autocapitalize="off">
@@ -931,6 +990,7 @@ function renderAjustes(){
   <label>Modelo para coach y comidas</label><select id="s_model">${[['claude-haiku-5-5','Haiku 5.5 · más barato (recomendado)'],['claude-sonnet-5-5','Sonnet 5.5 · más preciso'],['claude-opus-5-5','Opus 5.5 · máxima calidad, mucho más caro']].map(([v,l])=>`<option value="${v}" ${st.model===v?'selected':''}>${l}</option>`).join('')}</select>
   ${(()=>{const u=(S.usage||{})[today().slice(0,7)];return u?`<p class="small mute">Este mes: ${u.n} llamadas · ${fmtNum(u.i/1000)}k tokens de entrada · ${fmtNum(u.o/1000)}k de salida. El gasto exacto lo ves en console.anthropic.com.</p>`:''})()}
   <button class="btn sec" id="testBtn" onclick="testKey()"><span>Guardar y probar conexión</span>${ARROW}</button>
+  ${syncSection()}
   <div class="sec"><span>Sonido</span></div>
   <div class="field"><span>Sonar aunque el iPhone esté en silencio</span><input type="checkbox" id="s_loud" ${st.loud?'checked':''} style="width:26px;height:26px;-webkit-appearance:checkbox;appearance:auto;flex:none" onchange="S.settings.loud=this.checked;save(true);setSession()"></div>
   <p class="small mute">Si lo activas, los avisos suenan con el modo silencio puesto, pero pueden pausar tu música. Sin activarlo, la música baja un momento y sigue.</p>
@@ -943,19 +1003,11 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <div class="sec"><span>Hoja de Google</span><span>última: ${ls}</span></div>
-  <p class="small mute">Tus datos se guardan en tu hoja «Forja» de Google Drive. La app la lee al abrirse y la actualiza sola tras cada cambio. Lo que edites en la hoja también aparecerá aquí.</p>
-  <input id="s_sync" value="${esc(st.syncUrl)}" placeholder="URL del script (https://script.google.com/…)" autocapitalize="off">
-  <details><summary>Código secreto</summary><p class="small mute">Se genera solo. Lo necesitas para el atajo de Salud y para usar la app en otro dispositivo (pégalo allí).</p><input id="s_tok" value="${esc(st.syncToken)}" placeholder="Se genera al sincronizar" autocapitalize="off" style="margin-top:6px"><button class="btn sec c" onclick="copyToken()">Copiar código</button></details>
-  <button class="btn sec" onclick="readSettings();save(true);syncNow()"><span>Guardar y sincronizar ahora</span>${ARROW}</button>
-  <button class="btn ghost" onclick="restoreSync()">Cargar datos desde la hoja</button>
-  <div class="sec"><span>Apple Watch y Salud</span></div>
-  <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.9.1 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.10 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
-  st.syncUrl=$('#s_sync').value.trim();{const tv=$('#s_tok').value.trim();if(tv)st.syncToken=tv;}
+  
   p.age=num($('#p_age').value)||p.age;p.height=num($('#p_height').value)||p.height;p.goal=$('#p_goal').value;p.health=$('#p_health').value;p.level=$('#p_level').value;
   p.equipment={casa:$('#e_casa').value,gym:$('#e_gym').value,nada:$('#e_nada').value};
   ['kcal','p','c','f'].forEach(k=>{const v=num($('#t_'+k).value);if(v)S.targets[k]=v});
@@ -981,11 +1033,11 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.9.1';
+const APP_VERSION='3.10';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
-checkUpdate().then(up=>{if(!up)pullSync()});
+checkUpdate().then(up=>{if(up)return;if(SETUP_FROM_LINK)pullSync(true).then(ok=>{toast(ok?'Dispositivo conectado a tu hoja':'No se pudo conectar con la hoja',5000);if(ok)go('hoy')});else pullSync()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 setInterval(()=>{const el=document.getElementById('elapsed');if(el&&S.active)el.textContent=Math.floor((Date.now()-S.active.startedAt)/60000)+'′'},30000);
 </script>
