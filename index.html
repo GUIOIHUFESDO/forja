@@ -124,7 +124,8 @@ body.kb .composer{bottom:0}
 .rpe button.on{background:var(--text);color:#111}.rpe button.on span{color:#555}
 .skip{background:none;border:0;color:var(--mute);font-size:19px;padding:14px;width:100%;text-align:center}
 .dishes{display:flex;flex-wrap:wrap;gap:6px}
-.dish{background:var(--tile);border:0;border-radius:14px;padding:9px 13px;text-align:left;max-width:100%}
+.dish{background:var(--tile);border:0;border-radius:14px;padding:9px 13px;text-align:left;max-width:100%;height:56px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center}
+.dishes.q{max-height:180px;overflow:hidden}
 .dish b{display:block;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60vw}
 .dish span{font-size:12px;color:var(--mute)}
 .dish:active{transform:scale(.96)}
@@ -425,7 +426,7 @@ Tiempo: ${setup.min} min de trabajo. El usuario hace su propio calentamiento y v
 Tipo: ${setup.type}${setup.type==='Auto'?' (decide tú: fuerza, carrera, combinado o recuperación)':''}
 Notas: ${setup.notes||'ninguna'}
 
-Si hace tiempo que no entrena varios grupos, NO intentes trabajarlos todos en esta sesión: céntrate en 2-3 grupos o un patrón (empuje, tirón o pierna) con volumen suficiente; el resto se cubrirá en las siguientes sesiones. Tras un parón de más de 10 días, empieza algo más suave (un 20-30 % menos de volumen).
+Si hace tiempo que no entrena varios grupos, NO intentes trabajarlos todos en esta sesión: céntrate en 2-3 grupos o un patrón (empuje, tirón o pierna) con volumen suficiente; el resto se cubrirá en las siguientes sesiones.
 Decide según los grupos trabajados y cuándo, el rendimiento previo (sobrecarga progresiva concreta), la recuperación y el plan de carrera. Ajusta ejercicios y series al tiempo real contando descansos. Solo ejercicios posibles con ese material. Respeta las limitaciones de salud.
 Sé muy breve. Responde SOLO con JSON:
 {"title":"2-4 palabras","why":"máx 12 palabras","exercises":[{"name":"nombre en español","en":"nombre en inglés estilo ExerciseDB (p. ej. pull-up, chest dip, push-up, inverted row, barbell full squat, crunch floor)","muscles":[""],"type":"reps|time","sets":3,"target":"8-10","rest":90,"load":"máx 3 palabras o vacío","goal":"meta concreta, máx 6 palabras"}],"run":null}
@@ -691,10 +692,10 @@ function mealParts(x){const its=(x.items||[]).filter(it=>it&&it.name);const with
   if(its.length>1){const tg=its.reduce((a,it)=>a+(+it.g||0),0)||its.length;return its.map(it=>{const k=(+it.g||1)/tg;return {name:it.name,g:+it.g||0,kcal:x.kcal*k,p:x.p*k,c:x.c*k,f:x.f*k}})}
   return [{name:its.length?its[0].name:x.name,g:its.length?+its[0].g||0:0,kcal:x.kcal,p:x.p,c:x.c,f:x.f}]}
 function dishes(){const m={};S.meals.forEach(x=>{const hr=parseInt(String(x.time||'12').slice(0,2))||12,st=(x.date||'')+(x.time||'');mealParts(x).forEach(it=>{const k=dnorm(it.name);if(!k)return;const d=m[k]||(m[k]={key:k,name:it.name,count:0,hours:[],last:''});d.count++;d.hours.push(hr);if(st>=d.last){d.last=st;d.name=it.name;d.g=it.g;d.kcal=it.kcal;d.p=it.p;d.c=it.c;d.f=it.f}})});const hid=new Set(S.hiddenDishes||[]);return Object.values(m).filter(d=>!hid.has(d.key))}
-function quickDishes(n=10){const now=new Date().getHours(),todayW=new Set([...S.meals.filter(m=>m.date===today()).flatMap(m=>[m.name,...mealParts(m).map(x=>x.name)]),...(foodDraft?foodDraft.items.map(x=>x.name):[])].flatMap(dwords));
+function quickDishes(n=16){const now=new Date().getHours(),todayW=new Set([...S.meals.filter(m=>m.date===today()).flatMap(m=>[m.name,...mealParts(m).map(x=>x.name)]),...(foodDraft?foodDraft.items.map(x=>x.name):[])].flatMap(dwords));
   return dishes().filter(d=>!dwords(d.name).some(w=>todayW.has(w))).map(d=>({...d,score:d.hours.filter(h=>Math.abs(h-now)<=2).length*3+d.count+Math.max(0,30-daysAgo(d.last.slice(0,10)))*.08})).sort((a,b)=>b.score-a.score).slice(0,n)}
 function dishChip(d){return `<button class="dish" onclick="addDish('${d.key}')"><b>${esc(d.name)}</b><span>${Math.round(d.kcal)} kcal · P${Math.round(d.p)}</span></button>`}
-function quickHtml(){const q=quickDishes(),n=dishes().length;if(!n)return '';return `<div class="sec" style="margin-top:22px"><span>${q.length?'Toca para combinar':'Tus platos'}</span><button class="linkbtn" onclick="comidaView='platos';render();window.scrollTo(0,0)">Mis platos (${n})</button></div>${q.length?`<div class="dishes">${q.map(dishChip).join('')}</div>`:'<p class="small mute" style="margin:0">Ya has comido hoy lo que sueles comer a esta hora.</p>'}`}
+function quickHtml(){const q=quickDishes(),n=dishes().length;if(!n)return '';return `<div class="sec" style="margin-top:22px"><span>${q.length?'Toca para combinar':'Tus platos'}</span><button class="linkbtn" onclick="comidaView='platos';render();window.scrollTo(0,0)">Mis platos (${n})</button></div>${q.length?`<div class="dishes q">${q.map(dishChip).join('')}</div>`:'<p class="small mute" style="margin:0">Ya has comido hoy lo que sueles comer a esta hora.</p>'}`}
 function addDish(key){const d=dishes().find(x=>x.key===key);if(!d)return;if(!foodDraft)foodDraft={name:'',items:[],confidence:'',fromDishes:true};const g=d.g||100;foodDraft.items.push({name:d.name,g:g,g0:g,base:{kcal:d.kcal,p:d.p,c:d.c,f:d.f}});foodNote='';render();const el=document.getElementById('draft');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
 function foodSuggestList(){const el=$('#foodSug');if(!el)return;const q=dnorm(foodNote);if(q.length<2){el.innerHTML='';return}const qs=q.split(' ');
   const m=dishes().filter(d=>{const n=dnorm(d.name);return qs.every(w=>n.includes(w))}).sort((a,b)=>b.count-a.count).slice(0,5);
@@ -934,7 +935,7 @@ function renderAjustes(){
   <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
   <details><summary>Importar un archivo antiguo</summary><p class="small mute">Solo para cargar un archivo de datos de una versión anterior.</p><button class="btn sec c" onclick="$('#impFile').click()">Elegir archivo</button></details>
   <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importFile(this.files[0])">
-  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.8 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.8.1 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -964,7 +965,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.8';
+const APP_VERSION='3.8.1';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
