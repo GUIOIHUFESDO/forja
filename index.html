@@ -813,9 +813,12 @@ function armed(id){if(delArm!==id){delArm=id;toast('Pulsa otra vez para borrar')
 function delMeal(id){if(!armed(id))return;S.meals=S.meals.filter(m=>m.id!==id);save();render()}
 async function foodSuggest(){
   const b=$('#adviceBtn');b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Pensando</span>';
-  const usual=quickDishes(12).map(d=>`${d.name} (${Math.round(d.kcal)} kcal, P${Math.round(d.p)})`).join('; ')||'(aún ninguno)',eaten=S.meals.filter(m=>m.date===today()).map(m=>m.name).join('; ')||'nada';
-  try{foodAdvice=await claude({max_tokens:450,messages:[{role:'user',content:`${context(false)}\n\nYA COMIDO HOY: ${eaten}\nMIS PLATOS HABITUALES A ESTA HORA (de más a menos probable): ${usual}\n\n¿Qué me conviene comer ahora? Prioriza mis platos habituales a esta hora. NO sugieras nada cuyo ingrediente principal ya haya comido hoy. Da 2-3 opciones concretas con cantidades y macros. Máximo 90 palabras, sin introducción.`}]});render()}
-  catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=`<span>¿Qué me conviene comer ahora?</span>${ARROW}`}
+  try{
+    const usual=quickDishes(12).map(d=>`${d.name} (${Math.round(d.kcal||0)} kcal, P${Math.round(d.p||0)})`).join('; ')||'(aún ninguno)',eaten=S.meals.filter(m=>m.date===today()).map(m=>m.name).join('; ')||'nada';
+    foodAdvice=await claude({max_tokens:450,messages:[{role:'user',content:`${context(false)}\n\nYA COMIDO HOY: ${eaten}\nMIS PLATOS HABITUALES A ESTA HORA (de más a menos probable): ${usual}\n\n¿Qué me conviene comer ahora? Prioriza mis platos habituales a esta hora. NO sugieras nada cuyo ingrediente principal ya haya comido hoy. Da 2-3 opciones concretas con cantidades y macros. Máximo 90 palabras, sin introducción.`}]});
+    if(!foodAdvice)foodAdvice='No he recibido respuesta. Inténtalo otra vez.';
+  }catch(e){foodAdvice='⚠️ No se pudo generar la sugerencia: '+(e&&e.message||e)}
+  render()
 }
 
 /* ---------- PROGRESO ---------- */
@@ -1022,7 +1025,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.12 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.12.1 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1052,7 +1055,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.12';
+const APP_VERSION='3.12.1';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
