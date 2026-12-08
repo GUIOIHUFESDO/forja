@@ -93,8 +93,9 @@ function upsertHealth(rows) {
     const date = x.date ? day(x.date) : Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     const r = cur[date] || { 'Fecha': date };
     const set = (col, val, fix) => { const n = num(val); if (n != null) r[col] = fix ? fix(n) : n; };
-    set('Pasos', x.steps, Math.round); set('Sueño h', x.sleepH ?? x.sleep, sleepH); set('Pulso reposo', x.restHR, Math.round);
-    set('HRV ms', x.hrv, Math.round); set('Kcal activas', x.activeKcal, Math.round); set('Peso kg', x.weight);
+    const big = val => { if (val == null) return val; const m = String(val).match(/\d[\d.,]*/); return m ? m[0].replace(/[.,](?=\d{3}(\D|$))/g, '') : val; };
+    set('Pasos', big(x.steps), Math.round); set('Sueño h', x.sleepH ?? x.sleep, sleepH); set('Pulso reposo', x.restHR, Math.round);
+    set('HRV ms', x.hrv, Math.round); set('Kcal activas', big(x.activeKcal), Math.round); set('Peso kg', x.weight);
     cur[date] = r;
   });
   const out = Object.keys(cur).sort().map(k => H.Salud.map(c => v(cur[k][c])));
