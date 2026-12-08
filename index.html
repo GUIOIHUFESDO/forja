@@ -337,7 +337,13 @@ async function claude({system=SYS,messages,max_tokens=3000,tools,model}){
   if(!r.ok)throw new Error((j.error&&j.error.message)||('Error '+r.status));
   return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
 }
-function parseJSON(t){const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<0)throw new Error('Respuesta inesperada, inténtalo otra vez');return JSON.parse(t.slice(a,b+1))}
+function parseJSON(t){t=String(t||'').replace(/```(json)?/gi,'');const a=t.indexOf('{');if(a<0)throw new Error('Respuesta inesperada, inténtalo otra vez');t=t.slice(a);const b=t.lastIndexOf('}');try{return JSON.parse(t.slice(0,b+1))}catch(e){}
+  /* reparar JSON cortado o con texto extra: cerrar en el último punto completo */
+  let st=[],inS=false,esc2=false,cut=-1;for(let i=0;i<t.length;i++){const ch=t[i];if(inS){if(esc2)esc2=false;else if(ch==='\\')esc2=true;else if(ch==='"')inS=false;continue}
+    if(ch==='"')inS=true;else if(ch==='{'||ch==='[')st.push(ch);else if(ch==='}'||ch===']'){st.pop();cut=i;if(!st.length)break}}
+  if(cut>=0){let u=t.slice(0,cut+1);const s2=[];let q=false,e3=false;for(const ch of u){if(q){if(e3)e3=false;else if(ch==='\\')e3=true;else if(ch==='"')q=false;continue}if(ch==='"')q=true;else if(ch==='{'||ch==='[')s2.push(ch);else if(ch==='}'||ch===']')s2.pop()}
+    u=u.replace(/,\s*$/,'')+s2.reverse().map(c=>c==='{'?'}':']').join('');try{return JSON.parse(u)}catch(e){}}
+  throw new Error('Respuesta inesperada, inténtalo otra vez')}
 function context(full=true){
   const p=S.profile,T=S.targets,tot=dayTotals(today());
   const latest={};[...S.metrics].sort(byDateDesc).forEach(m=>Object.entries(m).forEach(([k,v])=>{if(k!=='date'&&k!=='stress'&&v!==''&&v!=null&&latest[k]==null)latest[k]=v+' ('+m.date+')'}));
@@ -740,7 +746,7 @@ async function analyzeFood(img,thumb){
 ${img?'Analiza la foto de mi comida.'+(foodNote?' Detalles: '+foodNote:''):'Analiza esta comida: '+foodNote}
 Separa la comida en PLATOS o productos que se puedan comer o combinar por separado (p. ej. «salmón a la plancha», «quinoa», «ensalada mixta», «yogur natural», «pan»). NO descompongas preparaciones que son una unidad (bocadillo, sándwich, pizza, lasaña, tortilla de patatas, batido, guiso): van como un solo elemento con sus ingredientes dentro. Nombres cortos y genéricos, sin cantidades. Estima los gramos de forma realista (usa el plato y los cubiertos como referencia, cuenta aceites y salsas dentro de cada plato) y calcula kcal y macros de cada uno.
 Responde SOLO JSON: {"name":"nombre corto de la comida","items":[{"name":"","g":N,"kcal":N,"p":N,"c":N,"f":N}],"confidence":"alta|media|baja","advice":"1 frase: cómo encaja con mis objetivos de hoy"}`});
-    const r=parseJSON(await claude({max_tokens:900,messages:[{role:'user',content}]}));
+    let r;try{r=parseJSON(await claude({max_tokens:1600,messages:[{role:'user',content}]}))}catch(e){if(!/inesperada|JSON/i.test(e.message))throw e;r=parseJSON(await claude({max_tokens:1600,messages:[{role:'user',content:content.concat([{type:'text',text:'IMPORTANTE: responde únicamente con el objeto JSON, sin texto antes ni después. Si dudas de algo, estima igualmente.'}])}]}))}
     r.items=(r.items||[]).map(it=>({name:it.name,g:+it.g||100,g0:+it.g||100,base:{kcal:+it.kcal||0,p:+it.p||0,c:+it.c||0,f:+it.f||0}}));
     foodDraft={...r,thumb};render();
   }catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=old}
@@ -935,7 +941,7 @@ function renderAjustes(){
   <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
   <details><summary>Importar un archivo antiguo</summary><p class="small mute">Solo para cargar un archivo de datos de una versión anterior.</p><button class="btn sec c" onclick="$('#impFile').click()">Elegir archivo</button></details>
   <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importFile(this.files[0])">
-  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.8.1 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.8.2 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -965,7 +971,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.8.1';
+const APP_VERSION='3.8.2';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
