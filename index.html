@@ -219,6 +219,32 @@ body.kb .composer{bottom:0}
 .sheet.on{display:flex}
 .sheet>div{background:#1b1b1b;border-radius:24px 24px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-height:75vh;overflow:auto;animation:up .25s ease}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+
+@media (min-width:900px){
+  nav.tabs{top:0;bottom:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;gap:4px;padding:34px 14px;border-top:0;border-right:1px solid var(--line);background:var(--bg)}
+  nav.tabs::before{content:'Up';font-size:30px;font-weight:600;letter-spacing:-.03em;padding:0 14px 26px}
+  nav.tabs button{flex:none;flex-direction:row;justify-content:flex-start;gap:14px;padding:12px 14px;font-size:15px;border-radius:12px;color:var(--mute)}
+  nav.tabs button:hover{background:var(--surface);color:var(--text)}
+  nav.tabs button.on{background:var(--tile);color:var(--text)}
+  main{margin:0 0 0 232px;max-width:none;padding:44px max(48px,calc((100vw - 232px - 900px)/2)) 64px}
+  h1{font-size:46px}
+  .tiles{grid-template-columns:repeat(4,1fr);gap:12px}
+  .tiles.t3{grid-template-columns:repeat(3,1fr)}
+  .tile{min-height:128px;padding:16px}
+  .tile:hover,.btn:hover{filter:brightness(1.08)}
+  .panel{padding:20px}
+  .toast{left:calc(50% + 116px)}
+  .timer{left:calc(232px + 24px);right:24px;bottom:24px;max-width:600px;margin:0 auto}
+  .coachshell{left:232px;max-width:none;padding:44px max(48px,calc((100vw - 232px - 900px)/2)) 24px}
+  .coachshell .msgs{margin:0;padding:0 0 10px}
+  .coachshell .composer{margin:0;padding:8px 0 0}
+  .msg{max-width:72%}
+  .coachshell .composer>div{max-width:none}
+  .fs{padding:24px max(24px,calc((100vw - 620px)/2)) 24px}
+  .fs-media{min-height:38vh}
+  .sheet{align-items:center;justify-content:center}
+  .sheet>div{max-width:560px;width:100%;border-radius:22px}
+}
 </style>
 </head>
 <body>
@@ -275,6 +301,8 @@ const fmtDec=v=>Number(v).toLocaleString('es-ES',{maximumFractionDigits:1});
 function num(v){if(v==null||v==='')return null;let t=String(v).trim();if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');const n=parseFloat(t.replace(',','.'));return isNaN(n)?null:Math.round(n*100)/100}
 function equipFor(loc){return (S.profile.equipment[loc]||loc)+(setup.extra?' Además hoy: '+setup.extra:'')}
 function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}
+const CW=()=>innerWidth>=900?780:340;
+let wideMode=innerWidth>=900;addEventListener('resize',()=>{const w=innerWidth>=900;if(w!==wideMode){wideMode=w;const typing=document.activeElement&&document.activeElement.matches('input,textarea');if(!typing)render()}});
 const ARROW='<svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"/></svg>';
 const GEAR='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
 
@@ -390,7 +418,7 @@ const ICONS={hoy:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1
 const TABS=[['hoy','Hoy'],['entrenar','Entrenar'],['comida','Comida'],['progreso','Progreso'],['coach','Coach']];
 function go(t){if(t!=='comida')comidaView='main';tab=t;render();window.scrollTo(0,0);if(t==='coach')chatBottom()}
 function chatBottom(){requestAnimationFrame(()=>{const m=$('#chat');if(m)m.scrollTop=m.scrollHeight})}
-function fitCoach(){const sh=$('#cshell');if(!sh)return;const vv=window.visualViewport,kb=document.body.classList.contains('kb'),navH=kb?0:($('#nav').offsetHeight||0);
+function fitCoach(){const sh=$('#cshell');if(!sh)return;const vv=window.visualViewport,kb=document.body.classList.contains('kb'),navH=innerWidth>=900?28:kb?0:($('#nav').offsetHeight||0);
   sh.style.height=(vv?vv.height:window.innerHeight)+'px';sh.style.transform='translateY('+(vv?vv.offsetTop:0)+'px)';sh.style.paddingBottom=navH+'px'}
 function kbOn(){document.body.classList.add('kb');fitCoach();setTimeout(()=>{fitCoach();chatBottom()},300)}
 function kbOff(){setTimeout(()=>{if(document.activeElement&&document.activeElement.id==='chatIn')return;document.body.classList.remove('kb');window.scrollTo(0,0);fitCoach()},120)}
@@ -665,7 +693,7 @@ function smoothPath(p){const n=p.length;if(n<3)return p.map((q,i)=>(i?'L':'M')+q
 function emptyChart(data,unit){return `<div class="empty">${data.length?`Último registro: ${fmtDec(data[data.length-1].y)} ${unit}.<br>`:'Sin datos todavía.<br>'}<span class="dim">La gráfica aparece con 2 registros o más.</span></div>`}
 function lineChart(data,{color=C.green,unit='',h=170,target=null}={}){
   if(data.length<2)return emptyChart(data,unit);
-  const W=340,P={l:2,r:2,t:22,b:24},xs=data.map(d=>+new Date(d.x+'T12:00')),ys=data.map(d=>d.y),x0=Math.min(...xs),x1=Math.max(...xs);
+  const W=CW(),P={l:2,r:2,t:22,b:24},xs=data.map(d=>+new Date(d.x+'T12:00')),ys=data.map(d=>d.y),x0=Math.min(...xs),x1=Math.max(...xs);
   let y0=Math.min(...ys,target??Infinity),y1=Math.max(...ys,target??-Infinity);const pd=(y1-y0)*.3||Math.abs(y1)*.03||1;y0-=pd;y1+=pd;
   const X=t=>P.l+(t-x0)/((x1-x0)||1)*(W-P.l-P.r),Y=v=>P.t+(1-(v-y0)/(y1-y0))*(h-P.t-P.b),pts=data.map((d,i)=>[X(xs[i]),Y(d.y)]),id='g'+(++gid);
   const line=smoothPath(pts),area=line+` L${pts[pts.length-1][0]},${h-P.b} L${pts[0][0]},${h-P.b} Z`,lp=pts[pts.length-1];
@@ -679,14 +707,14 @@ function lineChart(data,{color=C.green,unit='',h=170,target=null}={}){
   <text x="0" y="${h-6}" fill="${C.mute}" font-size="10.5">${fmtDate(data[0].x)}</text><text x="${W}" y="${h-6}" fill="${C.mute}" font-size="10.5" text-anchor="end">${fmtDate(data[data.length-1].x)}</text></svg>`;
 }
 function barChart(items,{color=C.green,target=null,h=150,unit='',every=1}={}){
-  const W=340,P={t:18,b:22},max=(Math.max(target||0,...items.map(i=>i.value))||1)*1.12,n=items.length,bw=W/n,w=Math.min(16,bw*.5),Y=v=>P.t+(1-v/max)*(h-P.t-P.b),base=h-P.b;
+  const W=CW(),P={t:18,b:22},max=(Math.max(target||0,...items.map(i=>i.value))||1)*1.12,n=items.length,bw=W/n,w=Math.min(16,bw*.5),Y=v=>P.t+(1-v/max)*(h-P.t-P.b),base=h-P.b;
   const bars=items.map((it,i)=>{const cx=i*bw+bw/2;if(!(it.value>0))return `<circle cx="${cx}" cy="${base-3}" r="1.6" fill="${C.grid}"/>`;const y=Math.min(Y(it.value),base-w);const op=target?(it.value>=target*.9&&it.value<=target*1.15?1:.45):1;return `<rect x="${cx-w/2}" y="${y}" width="${w}" height="${base-y}" rx="${w/2}" fill="${color}" opacity="${op}"/>`}).join('');
   const labels=items.map((it,i)=>i%every===0||i===n-1?`<text x="${i*bw+bw/2}" y="${h-6}" fill="${C.mute}" font-size="10" text-anchor="middle">${it.label}</text>`:'').join('');
   const tl=target?`<line x1="0" x2="${W}" y1="${Y(target)}" y2="${Y(target)}" stroke="${C.mute}" stroke-dasharray="3 4" opacity=".7"/><text x="${W}" y="${Y(target)-6}" fill="${C.mute}" font-size="10.5" text-anchor="end">objetivo ${fmtNum(target)}${unit}</text>`:'';
   return `<svg viewBox="0 0 ${W} ${h}" class="chart"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="${C.grid}"/>${tl}${bars}${labels}</svg>${items.some(i=>i.value>0)?'':'<div class="small dim">Registra comidas para ver tus barras.</div>'}`;
 }
 function stackedBars(days,target){
-  const W=340,h=170,P={t:18,b:22},tot=d=>d.p*4+d.c*4+d.f*9,max=Math.max(target,...days.map(tot))*1.1,n=days.length,bw=W/n,w=Math.min(16,bw*.5),base=h-P.b,sc=v=>v/max*(h-P.t-P.b),Y=v=>base-sc(v);
+  const W=CW(),h=170,P={t:18,b:22},tot=d=>d.p*4+d.c*4+d.f*9,max=Math.max(target,...days.map(tot))*1.1,n=days.length,bw=W/n,w=Math.min(16,bw*.5),base=h-P.b,sc=v=>v/max*(h-P.t-P.b),Y=v=>base-sc(v);
   const bars=days.map((d,i)=>{const cx=i*bw+bw/2;if(!tot(d))return `<circle cx="${cx}" cy="${base-3}" r="1.6" fill="${C.grid}"/>`;let y=base,out='';[[d.f*9,C.gray],[d.c*4,C.green],[d.p*4,C.blue]].forEach(([v,c],k)=>{const hh=sc(v);y-=hh;out+=`<rect x="${cx-w/2}" y="${y}" width="${w}" height="${Math.max(0,hh-1.5)}" rx="${k===2?w/2:3}" fill="${c}"/>`});return out}).join('');
   const labels=days.map((d,i)=>i%2===0||i===n-1?`<text x="${i*bw+bw/2}" y="${h-6}" fill="${C.mute}" font-size="10" text-anchor="middle">${d.label}</text>`:'').join('');
   return `<svg viewBox="0 0 ${W} ${h}" class="chart"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="${C.grid}"/><line x1="0" x2="${W}" y1="${Y(target)}" y2="${Y(target)}" stroke="${C.mute}" stroke-dasharray="3 4" opacity=".7"/>${bars}${labels}</svg><div class="legend"><span><i class="dot" style="background:${C.blue}"></i>Proteína</span><span><i class="dot" style="background:${C.green}"></i>Carbohidratos</span><span><i class="dot" style="background:${C.gray}"></i>Grasa</span></div>`;
@@ -803,7 +831,7 @@ function multiChart(){
   const series=MET.map(([k,l,u])=>({k,l,u,pts:S.metrics.filter(m=>m[k]!=null&&m[k]!=='').map(m=>({x:m.date,y:+m[k]})).sort((a,b)=>a.x<b.x?-1:1)})).filter(s=>s.pts.length>=1);
   if(!series.length)return '<div class="empty">Añade tus medidas para ver la gráfica.</div>';
   series.forEach(s=>{const b=s.pts[0].y;s.pc=s.pts.map(p=>({x:p.x,y:(p.y/b-1)*100}))});
-  const W=340,h=190,P={t:16,b:24},all=series.flatMap(s=>s.pc),xs=all.map(p=>+new Date(p.x+'T12:00')),x0=Math.min(...xs),x1=Math.max(...xs);
+  const W=CW(),h=190,P={t:16,b:24},all=series.flatMap(s=>s.pc),xs=all.map(p=>+new Date(p.x+'T12:00')),x0=Math.min(...xs),x1=Math.max(...xs);
   let y0=Math.min(0,...all.map(p=>p.y)),y1=Math.max(0,...all.map(p=>p.y));const pd=(y1-y0)*.15||1;y0-=pd;y1+=pd;
   const X=t=>(t-x0)/((x1-x0)||1)*W,Y=v=>P.t+(1-(v-y0)/(y1-y0))*(h-P.t-P.b);
   const lines=series.map(s=>{const pts=s.pc.map(p=>[X(+new Date(p.x+'T12:00')),Y(p.y)]),lp=pts[pts.length-1];return (pts.length>1?`<path d="${smoothPath(pts)}" fill="none" stroke="${METC[s.k]}" stroke-width="2.2" stroke-linecap="round"/>`:'')+`<circle cx="${lp[0]}" cy="${lp[1]}" r="${pts.length>1?3.5:5}" fill="${METC[s.k]}"/>`}).join('');
@@ -867,7 +895,7 @@ const SEND='<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 function renderCoach(){
   return '<div class="coachshell" id="cshell"><div>'+hdr('Pregunta lo que quieras','Coach',S.chat.length?`<button class="icon-btn" onclick="S.chat=[];save();render()" aria-label="Borrar conversación">↺</button>`:'')+`
 </div><div id="chat" class="msgs">${S.chat.length?S.chat.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${m.role==='user'?esc(m.content):md(m.content)}</div>`).join(''):'<p class="mute">Técnica, dieta, molestias, cómo organizar la semana… Conozco todos tus datos.</p>'}</div>
-  <div class="composer"><div><textarea id="chatIn" rows="1" placeholder="Escribe un mensaje…" oninput="this.style.height='auto';this.style.height=Math.min(130,this.scrollHeight)+'px'" onfocus="kbOn()" onblur="kbOff()"></textarea><button class="send" id="chatBtn" onmousedown="event.preventDefault()" ontouchstart="" onclick="sendChat()" aria-label="Enviar">${SEND}</button></div></div></div>`;
+  <div class="composer"><div><textarea id="chatIn" rows="1" placeholder="Escribe un mensaje…" oninput="this.style.height='auto';this.style.height=Math.min(130,this.scrollHeight)+'px'" onfocus="kbOn()" onblur="kbOff()" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&innerWidth>=900){event.preventDefault();sendChat()}"></textarea><button class="send" id="chatBtn" onmousedown="event.preventDefault()" ontouchstart="" onclick="sendChat()" aria-label="Enviar">${SEND}</button></div></div></div>`;
 }
 async function sendChat(){
   const v=$('#chatIn').value.trim();if(!v)return;
@@ -994,7 +1022,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.11 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.12 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1024,7 +1052,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.11';
+const APP_VERSION='3.12';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
