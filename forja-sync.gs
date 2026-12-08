@@ -34,7 +34,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     if (b.data) { writeAll(b.data); cleanupOld(); }
-    else upsertHealth([b.health || b]);
+    else { const raw = Object.assign({}, b); delete raw.token; PROPS.setProperty('LAST_HEALTH', JSON.stringify(raw).slice(0, 3000)); upsertHealth([b.health || b]); }
     stamp();
     return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0) });
   } finally { lock.releaseLock(); }
@@ -44,6 +44,7 @@ function doGet(e) {
   const p = e.parameter || {};
   if (!auth(p.token, false)) return out({ ok: false, error: 'Código secreto incorrecto' });
   const fresh = !!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil');
+  if (p.debug) return out({ ok: true, lastHealth: PROPS.getProperty('LAST_HEALTH') });
   return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0), data: fresh ? readAll() : legacy() });
 }
 
