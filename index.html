@@ -995,7 +995,9 @@ function syncSection(){
         <li>En el JSON crea estos campos de texto: <b>token</b> (pega el código de abajo), <b>steps</b>, <b>activeKcal</b>, <b>restHR</b>, <b>hrv</b>, <b>weight</b>, y en cada uno elige el resultado correspondiente.</li>
         <li>Pulsa ▶ una vez para probar: debe responder <b>"ok": true</b> y aquí arriba verás la fecha de hoy.</li></ol></details>
       ${copyBtn("copyTxt(S.settings.syncUrl,'Enlace copiado')",'Copiar enlace del script')}
-      ${copyBtn("copyTxt(S.settings.syncToken,'Código copiado')",'Copiar código (token)')}`
+      ${copyBtn("copyTxt(S.settings.syncToken,'Código copiado')",'Copiar código (token)')}
+      <p class="small mute" style="margin-top:14px">¿Con la app <b>Health Auto Export</b>? Crea una automatización REST API, pega este enlace, formato JSON, agrupado por día, y elige Step Count, Active Energy, Resting Heart Rate, Heart Rate Variability y Weight.</p>
+      ${copyBtn("copyTxt(S.settings.syncUrl+'?token='+S.settings.syncToken,'Enlace para Health Auto Export copiado')",'Copiar enlace para Health Auto Export')}`
     :`<p class="small mute">Primero conecta la hoja.</p>`}
   </div>`;
 }
@@ -1036,7 +1038,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.13 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.13.1 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1066,7 +1068,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.13';
+const APP_VERSION='3.13.1';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
