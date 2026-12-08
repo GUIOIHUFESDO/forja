@@ -22,6 +22,7 @@ function derivedToken() {
 
 function doPost(e) {
   const b = JSON.parse(e.postData.contents);
+  if (!b.data) { const raw = String(e.postData.contents).replace(/"token"\s*:\s*"[^"]*"/, '"token":"…"'); PROPS.setProperty('LAST_HEALTH', new Date().toISOString() + ' ' + (e.postData.type || '') + ' ' + raw.slice(0, 3000)); }
   // Dispositivo nuevo: se registra, pero si la hoja ya tiene datos NO se sobrescribe; la app los carga primero.
   const migrating = !SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil');
   if ((!PROPS.getProperty('TOKEN') || migrating) && b.data && b.token && String(b.token).length >= 24 && String(b.token) !== PROPS.getProperty('TOKEN')) {
@@ -34,7 +35,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     if (b.data) { writeAll(b.data); cleanupOld(); }
-    else { const raw = Object.assign({}, b); delete raw.token; PROPS.setProperty('LAST_HEALTH', JSON.stringify(raw).slice(0, 3000)); upsertHealth([b.health || b]); }
+    else upsertHealth([b.health || b]);
     stamp();
     return out({ ok: true, updated: Number(PROPS.getProperty('UPDATED') || 0) });
   } finally { lock.releaseLock(); }
