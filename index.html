@@ -118,9 +118,9 @@ body.kb .composer{bottom:0}
 .coachwrap #chat{flex:1}
 #chat .msg:last-child{margin-bottom:0}
 .rpe{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.rpe button{background:var(--tile);border:0;border-radius:14px;padding:10px 2px;text-align:center;min-width:0}
+.rpe button{background:var(--tile);border:0;border-radius:14px;padding:10px 2px;text-align:center;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
 .rpe button b{display:block;font-size:19px;font-weight:500;letter-spacing:-.022em}
-.rpe button span{display:block;font-size:10px;line-height:1.15;color:var(--mute);margin-top:2px}
+.rpe button span{display:block;font-size:10px;line-height:1.15;color:var(--mute);margin-top:2px;white-space:nowrap;letter-spacing:-.01em}
 .rpe button.on{background:var(--text);color:#111}.rpe button.on span{color:#555}
 .skip{background:none;border:0;color:var(--mute);font-size:19px;padding:14px;width:100%;text-align:center}
 .dishes{display:flex;flex-wrap:wrap;gap:6px}
@@ -569,7 +569,7 @@ function fsDoneHtml(){
   <label>¿Cuánto te ha costado la sesión?</label>${rpeHtml('fsRender()')}
   <button class="fs-done" style="margin-top:18px" onclick="fsFinish()">Guardar entreno</button><button class="btn ghost" onclick="fsGo(0);S.active.fs.phase='set';fsRender()">Volver</button></div>`;
 }
-const RPE=[[5,'Cómodo'],[6,'Moderado'],[7,'Duro'],[8,'Muy duro'],[9,'Casi al fallo'],[10,'Al límite']];
+const RPE=[[5,'Cómodo'],[6,'Moderado'],[7,'Duro'],[8,'Muy duro'],[9,'Casi fallo'],[10,'Al límite']];
 function rpeHtml(after){return `<div class="rpe">${RPE.map(([n,l])=>`<button class="${S.active.rpe==n?'on':''}" onclick="S.active.rpe=${n};save(true);${after}"><b>${n}</b><span>${l}</span></button>`).join('')}</div>`}
 function fsFinish(){$('#fs').classList.remove('on');clearInterval(fsTick);finish()}
 let discardArm=false;
@@ -924,7 +924,7 @@ function renderAjustes(){
   <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
   <details><summary>Importar un archivo antiguo</summary><p class="small mute">Solo para cargar un archivo de datos de una versión anterior.</p><button class="btn sec c" onclick="$('#impFile').click()">Elegir archivo</button></details>
   <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importFile(this.files[0])">
-  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.6 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.6.1 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -954,7 +954,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.6';
+const APP_VERSION='3.6.1';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
