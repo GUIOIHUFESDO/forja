@@ -7,7 +7,17 @@ const TZ = Session.getScriptTimeZone();
 function auth(tok, allowRegister) {
   let t = PROPS.getProperty('TOKEN');
   if (!t && allowRegister && tok && String(tok).length >= 24) { PROPS.setProperty('TOKEN', String(tok)); t = String(tok); }
-  return !!t && String(tok) === t;
+  if (!!t && String(tok) === t) return true;
+  // Código derivado del enlace del script (igual en todos los dispositivos)
+  if (tok && String(tok) === derivedToken()) { PROPS.setProperty('TOKEN', String(tok)); return true; }
+  return false;
+}
+function derivedToken() {
+  try {
+    const u = ScriptApp.getService().getUrl().replace(/\/dev$/, '/exec');
+    const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'up:' + u, Utilities.Charset.UTF_8);
+    return d.map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join('').slice(0, 40);
+  } catch (e) { return ''; }
 }
 
 function doPost(e) {
