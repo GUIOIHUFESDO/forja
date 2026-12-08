@@ -335,8 +335,14 @@ async function claude({system=SYS,messages,max_tokens=3000,tools,model}){
   const j=await r.json().catch(()=>({}));
   if(j.usage){const mk=today().slice(0,7);S.usage=S.usage||{};const u=S.usage[mk]=S.usage[mk]||{i:0,o:0,n:0};u.i+=(j.usage.input_tokens||0)+(j.usage.cache_read_input_tokens||0);u.o+=j.usage.output_tokens||0;u.n++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
   if(!r.ok)throw new Error((j.error&&j.error.message)||('Error '+r.status));
-  return (j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+  const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+  if(j.stop_reason==='max_tokens'&&!arguments[0]._retry&&max_tokens<6000)return claude({...arguments[0],max_tokens:max_tokens*2,_retry:true});
+  return txt;
 }
+async function claudeJSON(o){try{return parseJSON(await claude(o))}catch(e){if(!/inesperada|JSON/i.test(e.message))throw e;
+  const m=o.messages.slice(),last=m[m.length-1],extra='\n\nIMPORTANTE: responde únicamente con el objeto JSON completo, sin texto antes ni después. Si dudas, estima igualmente.';
+  m[m.length-1]={...last,content:typeof last.content==='string'?last.content+extra:last.content.concat([{type:'text',text:extra}])};
+  return parseJSON(await claude({...o,max_tokens:Math.max(o.max_tokens*2,1500),messages:m}))}}
 function parseJSON(t){t=String(t||'').replace(/```(json)?/gi,'');const a=t.indexOf('{');if(a<0)throw new Error('Respuesta inesperada, inténtalo otra vez');t=t.slice(a);const b=t.lastIndexOf('}');try{return JSON.parse(t.slice(0,b+1))}catch(e){}
   /* reparar JSON cortado o con texto extra: cerrar en el último punto completo */
   let st=[],inS=false,esc2=false,cut=-1;for(let i=0;i<t.length;i++){const ch=t[i];if(inS){if(esc2)esc2=false;else if(ch==='\\')esc2=true;else if(ch==='"')inS=false;continue}
@@ -446,7 +452,7 @@ async function generate(){
   const b=$('#genBtn'),t0=Date.now(),wrap=document.createElement('div');wrap.className='loadwrap';wrap.innerHTML='<div>Creando tu sesión…</div><div class="small mute" style="margin-top:2px">Teniendo en cuenta tu historial, recuperación y tiempo</div><div class="loadbar"><i id="lb"></i></div>';
   b.style.display='none';b.after(wrap);const upd=()=>{const t=(Date.now()-t0)/1000,el=$('#lb');if(el)el.style.width=Math.min(94,100*(1-Math.exp(-t/9)))+'%'};upd();const iv=setInterval(upd,300);unlockAudio();exdbLoad();
   try{
-    const p=parseJSON(await claude({model:S.settings.workModel,max_tokens:2500,messages:[{role:'user',content:workoutPrompt()}]}));
+    const p=await claudeJSON({model:S.settings.workModel,max_tokens:2500,messages:[{role:'user',content:workoutPrompt()}]});
     await exdbLoad();const lb=$('#lb');if(lb)lb.style.width='100%';await new Promise(r=>setTimeout(r,350));
     S.active={id:'w'+Date.now(),date:nowLocal(),location:setup.loc,minutes:setup.min,type:setup.type,startedAt:Date.now(),title:p.title||'Entreno',summary:p.why||'',exercises:(p.exercises||[]).map(normEx),run:normRun(p.run),fs:{i:0,phase:'set'}};
     S.active.exercises.forEach(imgsFor);
@@ -495,9 +501,9 @@ function closeSheet(){$('#sheet').classList.remove('on')}
 async function swapEx(i){
   const w=S.active,e=w.exercises[i];toast('Buscando alternativa…');
   try{
-    const r=parseJSON(await claude({model:S.settings.workModel,max_tokens:500,messages:[{role:'user',content:`SALUD / LIMITACIONES: ${S.profile.health||'ninguna'}. Última vez de este ejercicio: ${e.last||'—'}.
+    const r=await claudeJSON({model:S.settings.workModel,max_tokens:900,messages:[{role:'user',content:`SALUD / LIMITACIONES: ${S.profile.health||'ninguna'}. Última vez de este ejercicio: ${e.last||'—'}.
 Entreno ahora en ${locName(w.location)} (material: ${equipFor(w.location)}). Sustituye «${e.name}» (${(e.muscles||[]).join(', ')}) por otro ejercicio que trabaje lo mismo con ese material. Ejercicios de hoy: ${w.exercises.map(x=>x.name).join(', ')}. Notas: ${w.notes||setup.notes||'ninguna'}.
-Sé breve. Responde SOLO JSON: {"name":"","en":"nombre estándar en inglés","muscles":[""],"type":"reps|time","sets":3,"target":"8-10","rest":90,"load":"","goal":""}`}]}));
+Sé breve. Responde SOLO JSON: {"name":"","en":"nombre estándar en inglés","muscles":[""],"type":"reps|time","sets":3,"target":"8-10","rest":90,"load":"","goal":""}`}]});
     await exdbLoad();const done=e.sets.filter(s=>s.done);
     w.exercises[i]=normEx(r);imgsFor(w.exercises[i]);
     if(done.length){w.exercises.splice(i,0,{...e,setsN:done.length,sets:done});w.fs.i=i+1}
@@ -746,7 +752,7 @@ async function analyzeFood(img,thumb){
 ${img?'Analiza la foto de mi comida.'+(foodNote?' Detalles: '+foodNote:''):'Analiza esta comida: '+foodNote}
 Separa la comida en PLATOS o productos que se puedan comer o combinar por separado (p. ej. «salmón a la plancha», «quinoa», «ensalada mixta», «yogur natural», «pan»). NO descompongas preparaciones que son una unidad (bocadillo, sándwich, pizza, lasaña, tortilla de patatas, batido, guiso): van como un solo elemento con sus ingredientes dentro. Nombres cortos y genéricos, sin cantidades. Estima los gramos de forma realista (usa el plato y los cubiertos como referencia, cuenta aceites y salsas dentro de cada plato) y calcula kcal y macros de cada uno.
 Responde SOLO JSON: {"name":"nombre corto de la comida","items":[{"name":"","g":N,"kcal":N,"p":N,"c":N,"f":N}],"confidence":"alta|media|baja","advice":"1 frase: cómo encaja con mis objetivos de hoy"}`});
-    let r;try{r=parseJSON(await claude({max_tokens:1600,messages:[{role:'user',content}]}))}catch(e){if(!/inesperada|JSON/i.test(e.message))throw e;r=parseJSON(await claude({max_tokens:1600,messages:[{role:'user',content:content.concat([{type:'text',text:'IMPORTANTE: responde únicamente con el objeto JSON, sin texto antes ni después. Si dudas de algo, estima igualmente.'}])}]}))}
+    const r=await claudeJSON({max_tokens:1600,messages:[{role:'user',content}]});
     r.items=(r.items||[]).map(it=>({name:it.name,g:+it.g||100,g0:+it.g||100,base:{kcal:+it.kcal||0,p:+it.p||0,c:+it.c||0,f:+it.f||0}}));
     foodDraft={...r,thumb};render();
   }catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=old}
@@ -835,7 +841,7 @@ async function doCheckin(){
   const b=$('#ciBtn');b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Analizando tu semana</span>';
   try{
     const days=dailyNutrition(14).map(d=>`- ${d.ds}: ${d.n?d.kcal+' kcal, P '+d.p+' g ('+d.n+' comidas)':'sin registros'}`);
-    const r=parseJSON(await claude({max_tokens:1500,messages:[{role:'user',content:`${context()}
+    const r=await claudeJSON({max_tokens:1500,messages:[{role:'user',content:`${context()}
 
 TODAS LAS MEDIDAS:
 ${S.metrics.map(m=>'- '+JSON.stringify(m)).join('\n')||'(ninguna)'}
@@ -843,7 +849,7 @@ COMIDA ÚLTIMOS 14 DÍAS:
 ${days.join('\n')}
 
 Haz mi revisión semanal. Evalúa la tendencia de peso (objetivo: subir 0,5-1 kg al mes en volumen limpio, más lento si la cintura sube rápido), las medidas, la constancia en entrenos y comida. Ajusta los objetivos diarios si hace falta (si hay pocos datos, sé prudente y dilo).
-Responde SOLO JSON: {"summary":"análisis de 3-4 frases","targets":{"kcal":N,"p":N,"c":N,"f":N},"changed":true|false,"focus":"prioridad para la próxima semana, 1 frase"}`}]}));
+Responde SOLO JSON: {"summary":"análisis de 3-4 frases","targets":{"kcal":N,"p":N,"c":N,"f":N},"changed":true|false,"focus":"prioridad para la próxima semana, 1 frase"}`}]});
     checkin=r;render();
   }catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=`<span>Analizar mi semana y ajustar objetivos</span>${ARROW}`}
 }
@@ -941,7 +947,7 @@ function renderAjustes(){
   <p class="small mute">El atajo «Workouts Salud» del iPhone escribe tus datos de Salud en la hoja cada noche. La app los lee al abrirse.</p>
   <details><summary>Importar un archivo antiguo</summary><p class="small mute">Solo para cargar un archivo de datos de una versión anterior.</p><button class="btn sec c" onclick="$('#impFile').click()">Elegir archivo</button></details>
   <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="importFile(this.files[0])">
-  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.8.2 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Workouts v3.8.3 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -971,7 +977,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.8.2';
+const APP_VERSION='3.8.3';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
