@@ -61,7 +61,7 @@ function writeAll(d) {
   });
   put('Entrenos', ent);
   put('Carreras', car);
-  put('Comidas', (d.meals || []).map(m => [m.id, m.date, m.time, m.name, m.kcal, m.p, m.c, m.f, (m.items || []).map(it => it.name + ' ' + it.g + 'g').join('; ')]));
+  put('Comidas', (d.meals || []).map(m => [m.id, m.date, m.time, m.name, m.kcal, m.p, m.c, m.f, (m.items || []).map(it => it.name + ' ' + (it.g || 0) + 'g' + (it.kcal != null ? ' · ' + Math.round(it.kcal) + ' kcal P' + Math.round(it.p || 0) + ' C' + Math.round(it.c || 0) + ' G' + Math.round(it.f || 0) : '')).join('; ')]));
   put('Medidas', (d.metrics || []).map(m => [m.date, v(m.weight), v(m.waist), v(m.chest), v(m.arm), v(m.thigh)]));
   upsertHealth(d.health || []);
   const p = d.profile || {}, eq = p.equipment || {}, t = d.targets || {};
@@ -112,7 +112,7 @@ function readAll() {
     if (w.rpe == null) w.rpe = num(r['RPE']); if (w.minutes == null) w.minutes = num(r['Minutos sesión']); if (!w.notes) w.notes = r['Notas'];
   });
   const meals = read('Comidas').map(r => ({ id: r['ID'] || ('m' + Math.random().toString(36).slice(2)), date: r['Fecha'], time: r['Hora'], name: r['Comida'], kcal: num(r['kcal']) || 0, p: num(r['Proteína g']) || 0, c: num(r['Hidratos g']) || 0, f: num(r['Grasa g']) || 0,
-    items: String(r['Alimentos'] || '').split(';').map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.*)\s(\d+(?:[.,]\d+)?)g$/); return m ? { name: m[1], g: num(m[2]) } : { name: s, g: 0 }; }) }));
+    items: String(r['Alimentos'] || '').split(';').map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.*)\s(\d+(?:[.,]\d+)?)g(?: · (\d+) kcal P(\d+) C(\d+) G(\d+))?$/); if (!m) return { name: s, g: 0 }; const o = { name: m[1], g: num(m[2]) }; if (m[3] != null) { o.kcal = num(m[3]); o.p = num(m[4]); o.c = num(m[5]); o.f = num(m[6]); } return o; }) }));
   const metrics = read('Medidas').map(r => clean({ date: r['Fecha'], weight: num(r['Peso kg']), waist: num(r['Cintura cm']), chest: num(r['Pecho cm']), arm: num(r['Brazo cm']), thigh: num(r['Muslo cm']) }));
   const health = read('Salud').map(r => clean({ date: r['Fecha'], steps: num(r['Pasos']), sleepH: num(r['Sueño h']), restHR: num(r['Pulso reposo']), hrv: num(r['HRV ms']), activeKcal: num(r['Kcal activas']), weight: num(r['Peso kg']) }));
   const pf = {}; read('Perfil').forEach(r => { pf[r['Campo']] = r['Valor']; });
