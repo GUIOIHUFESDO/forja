@@ -19,6 +19,8 @@ function doPost(e) {
     if (hasData()) return out({ ok: true, registered: true });
   }
   if (!auth(b.token, false)) return out({ ok: false, error: 'Código secreto incorrecto' });
+  // Cambio de código (la app pasa a un código derivado del enlace, igual en todos los dispositivos)
+  if (b.newToken) { if (String(b.newToken).length < 24) return out({ ok: false, error: 'Código nuevo no válido' }); PROPS.setProperty('TOKEN', String(b.newToken)); return out({ ok: true, rotated: true }); }
   const lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     if (b.data) { writeAll(b.data); cleanupOld(); }
