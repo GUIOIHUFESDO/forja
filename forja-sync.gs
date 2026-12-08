@@ -13,7 +13,8 @@ function auth(tok, allowRegister) {
 function doPost(e) {
   const b = JSON.parse(e.postData.contents);
   // Dispositivo nuevo: se registra, pero si la hoja ya tiene datos NO se sobrescribe; la app los carga primero.
-  if (!PROPS.getProperty('TOKEN') && b.data && b.token && String(b.token).length >= 24) {
+  const migrating = !SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Perfil');
+  if ((!PROPS.getProperty('TOKEN') || migrating) && b.data && b.token && String(b.token).length >= 24 && String(b.token) !== PROPS.getProperty('TOKEN')) {
     PROPS.setProperty('TOKEN', String(b.token));
     if (hasData()) return out({ ok: true, registered: true });
   }
