@@ -446,7 +446,6 @@ function renderHoy(){
     <div class="tile"><span class="l">Último<br>entreno</span><span><span class="v">${lastW?(daysAgo(lastW.date)===0?'Hoy':daysAgo(lastW.date)+'<small>días</small>'):'—'}</span><div class="small mute" style="margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lastW?esc(lastW.title):''}</div></span></div>
     ${(()=>{const ws=S.metrics.filter(m=>m.weight!=null);const lw=ws[ws.length-1];return `<button class="tile" onclick="go('progreso')"><span class="l">Peso<br>${lw?fmtDate(lw.date):''}</span><span class="v">${lw?fmtDec(lw.weight)+'<small>kg</small>':'—'}</span></button>`})()}
   </div>
-  ${h?`<div class="sec"><span>Apple Watch</span><span>${fmtDate(h.date)}</span></div><div class="tiles t3">${[['hrv','HRV','ms'],['restHR','Reposo','lpm'],['steps','Pasos','']].map(([k,l,u])=>`<div class="tile sm"><span class="l">${l}</span><span class="v">${h[k]!=null?(k==='steps'?fmtNum(h[k]):fmtDec(h[k])):'—'}<small>${u}</small></span></div>`).join('')}</div>`:''}
   <div class="sec"><span>Recuperación muscular</span><span>días</span></div>
   <div class="tiles">${GROUPS.map(g=>{const n=lg[g]?daysAgo(lg[g]):null,col=n==null?'var(--dim)':n<2?'var(--red)':n<3?'var(--warn)':'var(--green)';return `<div class="mg"><span>${g}</span><span><i class="dot" style="background:${col}"></i>${n==null?'—':n===0?'hoy':n}</span></div>`}).join('')}</div>`;
 }
@@ -987,22 +986,7 @@ function syncSection(){
       <details style="margin-top:6px"><summary class="small mute">Cambiar de script</summary>${connectForm()}</details>`
     :`<p class="small mute">Pega el enlace de tu script «Forja Sync» y pulsa Conectar. Es igual en todos tus dispositivos. Lo encuentras en Apps Script → Implementar → Gestionar implementaciones → URL de la aplicación web (acaba en <b>/exec</b>).</p>${connectForm()}`}
   </div>
-  <div class="panel">
-    <div class="kicker">Salud y Apple Watch</div>
-    <h2 style="font-size:20px;margin:6px 0 4px">${okDot(!!lastH)}${lastH?'Últimos datos: '+fmtDate(lastH.date):'Sin datos todavía'}</h2>
-    ${on?`<p class="small mute">Un atajo del iPhone envía cada noche pasos, calorías activas, pulso en reposo, VFC y peso a tu hoja.</p>
-      <details><summary class="small">Cómo crear el atajo (5 min)</summary><ol class="small mute" style="padding-left:18px;line-height:1.55">
-        <li>App <b>Atajos</b> → <b>Automatización</b> → <b>+</b> → <b>Hora del día</b>: 23:30, diariamente, <b>Ejecutar de inmediato</b>.</li>
-        <li>Añade 5 veces <b>Buscar muestras de salud</b>: Pasos y Energía activa (fecha de inicio: hoy, después <b>Calcular estadísticas → Suma</b>); Frecuencia cardiaca en reposo, Variabilidad de la FC y Peso (ordenar por fecha, límite 1).</li>
-        <li>Añade <b>Obtener contenido de URL</b>: pega el enlace del script, Método <b>POST</b>, Cuerpo <b>JSON</b>.</li>
-        <li>En el JSON crea estos campos de texto: <b>token</b> (pega el código de abajo), <b>steps</b>, <b>activeKcal</b>, <b>restHR</b>, <b>hrv</b>, <b>weight</b>, y en cada uno elige el resultado correspondiente.</li>
-        <li>Pulsa ▶ una vez para probar: debe responder <b>"ok": true</b> y aquí arriba verás la fecha de hoy.</li></ol></details>
-      ${copyBtn("copyTxt(S.settings.syncUrl,'Enlace copiado')",'Copiar enlace del script')}
-      ${copyBtn("copyTxt(S.settings.syncToken,'Código copiado')",'Copiar código (token)')}
-      <p class="small mute" style="margin-top:14px">¿Con la app <b>Health Auto Export</b>? Crea una automatización REST API, pega este enlace, formato JSON, agrupado por día, y elige Step Count, Active Energy, Resting Heart Rate, Heart Rate Variability y Weight.</p>
-      ${copyBtn("copyTxt(S.settings.syncUrl+'?token='+S.settings.syncToken,'Enlace para Health Auto Export copiado')",'Copiar enlace para Health Auto Export')}`
-    :`<p class="small mute">Primero conecta la hoja.</p>`}
-  </div>`;
+`;
 }
 function connectForm(){return `<input id="s_sync" value="${esc(S.settings.syncUrl)}" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" style="margin-top:6px">
   <button class="btn" onclick="connectSheet()"><span>Conectar</span>${ARROW}</button>`}
@@ -1041,7 +1025,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.14.1 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.14.2 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1071,7 +1055,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.14.1';
+const APP_VERSION='3.14.2';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
