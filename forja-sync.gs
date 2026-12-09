@@ -81,6 +81,7 @@ function writeAll(d) {
   put('Comidas', (d.meals || []).map(m => [m.id, m.date, m.time, m.name, m.kcal, m.p, m.c, m.f, (m.items || []).map(it => it.name + ' ' + (it.g || 0) + 'g' + (it.kcal != null ? ' · ' + Math.round(it.kcal) + ' kcal P' + Math.round(it.p || 0) + ' C' + Math.round(it.c || 0) + ' G' + Math.round(it.f || 0) : '')).join('; ')]));
   put('Medidas', (d.metrics || []).map(m => [m.date, v(m.weight), v(m.waist), v(m.chest), v(m.arm), v(m.thigh)]));
   upsertHealth(d.health || []);
+  if (d.activeAt != null) writeActive(d.active, d.activeAt);
   const p = d.profile || {}, eq = p.equipment || {}, t = d.targets || {};
   const val = k => k.startsWith('eq.') ? eq[k.slice(3)] : k.startsWith('t.') ? t[k.slice(2)] : p[k];
   put('Perfil', PERFIL.map(([l, k]) => [l, v(val(k))]));
@@ -154,7 +155,27 @@ function readAll() {
   const pf = {}; read('Perfil').forEach(r => { pf[r['Campo']] = r['Valor']; });
   const profile = { equipment: {} }, targets = {};
   PERFIL.forEach(([l, k]) => { const x = pf[l]; if (x === undefined || x === '') return; if (k.startsWith('eq.')) profile.equipment[k.slice(3)] = String(x); else if (k.startsWith('t.')) targets[k.slice(2)] = num(x); else profile[k] = (k === 'age' || k === 'height') ? num(x) : String(x); });
-  return { workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets };
+  const act = readActive();
+  return { workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt };
+}
+
+/* ---------- entreno en curso (para seguirlo en otro dispositivo) ---------- */
+function writeActive(a, at) {
+  at = Number(at) || 0;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName('En curso');
+  if (!sh) { sh = ss.insertSheet('En curso'); sh.hideSheet(); }
+  const cur = Number(sh.getRange('B1').getValue()) || 0;
+  if (at < cur) return;                       // ya hay un estado más reciente de otro dispositivo
+  const json = a ? JSON.stringify(a) : '';
+  if (json.length > 49000) return;
+  sh.getRange('A1:B1').setNumberFormat('@').setValues([[json, String(at)]]);
+}
+function readActive() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('En curso');
+  if (!sh) return { active: null, activeAt: 0 };
+  const row = sh.getRange('A1:B1').getValues()[0];
+  try { return { active: row[0] ? JSON.parse(row[0]) : null, activeAt: Number(row[1]) || 0 }; } catch (e) { return { active: null, activeAt: 0 }; }
 }
 
 /* ---------- utilidades ---------- */
