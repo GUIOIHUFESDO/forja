@@ -278,7 +278,8 @@ function load(){
   try{const d=JSON.parse(localStorage.getItem(KEY));if(d){const b=structuredClone(DEFAULT);return Object.assign(b,d,{profile:Object.assign(b.profile,d.profile||{}),settings:Object.assign(b.settings,d.settings||{}),lib:d.lib||{}})}}catch(e){}
   return structuredClone(DEFAULT);
 }
-function save(noSync){S.setup=setup;if(!noSync)S.settings.dirty=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Memoria del dispositivo llena')}if(!noSync)scheduleSync()}
+let activeHash=JSON.stringify(S.active||null);
+function save(noSync){S.setup=setup;{const h=JSON.stringify(S.active||null);if(h!==activeHash){S.activeAt=Date.now();noSync=false}activeHash=h}if(!noSync)S.settings.dirty=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Memoria del dispositivo llena')}if(!noSync)scheduleSync()}
 let saveT;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,500)}
 function toast(t,ms=3200){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 
@@ -927,7 +928,7 @@ async function sendChat(){
 
 /* ---------- SINCRONIZACIÓN: la hoja de Google es la base de datos ---------- */
 let syncT=null,syncing=false;
-function exportable(){return {workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets}}
+function exportable(){return {workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets,active:S.active||null,activeAt:S.activeAt||0}}
 function syncErr(e){return /secreto/i.test(e.message)?'El script no acepta este dispositivo. Vuelve a pegar el enlace del script en Ajustes → Conexiones y pulsa Conectar.':'No se pudo conectar con la hoja: '+e.message}
 function ensureToken(){if(!S.settings.syncToken){const a=new Uint8Array(18);crypto.getRandomValues(a);S.settings.syncToken=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}}
 function scheduleSync(){if(!S.settings.syncUrl)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(true),5000)}
@@ -946,10 +947,11 @@ function applyRemote(d){
   S.metrics.sort((a,b)=>a.date<b.date?-1:1);
   if(d.profile){const eq=Object.assign({},S.profile.equipment,d.profile.equipment||{});S.profile=Object.assign({},S.profile,d.profile,{equipment:eq})}
   if(d.targets&&d.targets.kcal)S.targets=Object.assign({},S.targets,d.targets);
+  if(d.activeAt!=null&&(+d.activeAt||0)>(S.activeAt||0)&&!$('#fs').classList.contains('on')){S.active=d.active||null;S.activeAt=+d.activeAt;activeHash=JSON.stringify(S.active)}
 }
 async function pullSync(force){
   const u=S.settings.syncUrl,tk=S.settings.syncToken;if(!u||!tk)return false;
-  if(S.settings.dirty&&!force){await syncNow(true);return false}
+  if(S.settings.dirty&&!force){await syncNow(true);if(S.settings.dirty)return false}
   try{const r=await fetch(u+'?token='+encodeURIComponent(tk));const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');if(!j.data){await syncNow(true);return false}
     applyRemote(j.data);S.settings.lastSync=Date.now();S.settings.dirty=false;save(true);
     const typing=document.activeElement&&document.activeElement.matches('input,textarea');if(!typing&&!$('#fs').classList.contains('on'))render();return true}
@@ -1038,7 +1040,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.13.1 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.14 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1068,7 +1070,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.13.1';
+const APP_VERSION='3.14';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
