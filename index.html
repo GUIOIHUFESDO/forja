@@ -256,11 +256,7 @@ body.kb .composer{bottom:0}
 <nav class="tabs" id="nav"></nav>
 <script>
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-document.addEventListener('dblclick',e=>{e.preventDefault();
-  /* Mac: doble clic en un hueco de la ventana = pantalla completa (y otra vez para salir) */
-  if(!matchMedia('(pointer:fine)').matches||e.target.closest('button,a,input,textarea,select,label,.dish,.tile,.msg,svg'))return;
-  const d=document;try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}else{const el=d.documentElement;(el.requestFullscreen||el.webkitRequestFullscreen).call(el)}}catch(err){}
-},{passive:false});
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 /* Intro en el modo entreno: marca la serie / salta el descanso */
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing||e.repeat)return;
@@ -1038,7 +1034,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.15 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.15.1 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1068,7 +1064,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.15';
+const APP_VERSION='3.15.1';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
