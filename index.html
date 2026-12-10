@@ -749,11 +749,20 @@ function mealParts(x){const its=(x.items||[]).filter(it=>it&&it.name);const with
   if(its.length>1){const tg=its.reduce((a,it)=>a+(+it.g||0),0)||its.length;return its.map(it=>{const k=(+it.g||1)/tg;return {name:it.name,g:+it.g||0,kcal:x.kcal*k,p:x.p*k,c:x.c*k,f:x.f*k}})}
   return [{name:its.length?its[0].name:x.name,g:its.length?+its[0].g||0:0,kcal:x.kcal,p:x.p,c:x.c,f:x.f}]}
 function dishes(){const m={};S.meals.forEach(x=>{const hr=parseInt(String(x.time||'12').slice(0,2))||12,st=(x.date||'')+(x.time||'');mealParts(x).forEach(it=>{const k=dnorm(it.name);if(!k)return;const d=m[k]||(m[k]={key:k,name:it.name,count:0,hours:[],last:''});d.count++;d.hours.push(hr);if(st>=d.last){d.last=st;d.name=it.name;d.g=it.g;d.kcal=it.kcal;d.p=it.p;d.c=it.c;d.f=it.f}})});const hid=new Set(S.hiddenDishes||[]);return Object.values(m).filter(d=>!hid.has(d.key))}
-function quickDishes(n=16){const now=new Date().getHours(),todayW=new Set([...S.meals.filter(m=>m.date===today()).flatMap(m=>[m.name,...mealParts(m).map(x=>x.name)]),...(foodDraft?foodDraft.items.map(x=>x.name):[])].flatMap(dwords));
+function quickDishes(n=16){const now=new Date().getHours(),todayW=new Set([...S.meals.filter(m=>m.date===today()).flatMap(m=>[m.name,...mealParts(m).map(x=>x.name)]),...(foodDraft?foodDraft.meals.flatMap(m=>m.items.map(x=>x.name)):[])].flatMap(dwords));
   return dishes().filter(d=>!dwords(d.name).some(w=>todayW.has(w))).map(d=>({...d,score:d.hours.filter(h=>Math.abs(h-now)<=2).length*3+d.count+Math.max(0,30-daysAgo(d.last.slice(0,10)))*.08})).sort((a,b)=>b.score-a.score).slice(0,n)}
+const dateAdd=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+const nowHM=()=>new Date().toTimeString().slice(0,5);
+const SLOT_T={desayuno:'08:30','media mañana':'11:30',comida:'14:30',almuerzo:'14:30',merienda:'18:00',cena:'21:30',recena:'23:00'};
+function habitualBreakfast(){const g={},keyOf=m=>mealParts(m).map(i=>dnorm(i.name)).sort().join('|');
+  S.meals.filter(m=>(m.time||'12:00')<'11:00').forEach(m=>{const key=keyOf(m);if(!key)return;const e=g[key]||(g[key]={key,n:0,last:'',m:null});e.n++;const st=m.date+(m.time||'');if(st>=e.last){e.last=st;e.m=m}});
+  const best=Object.values(g).sort((a,b)=>b.n-a.n||(a.last<b.last?1:-1))[0];if(!best)return null;
+  return S.meals.some(m=>m.date===today()&&keyOf(m)===best.key)?null:best.m}
+function addMealCombo(id){const m=S.meals.find(x=>x.id===id);if(!m)return;const its=mealParts(m).map(it=>({name:it.name,g:it.g||100,g0:it.g||100,base:{kcal:it.kcal,p:it.p,c:it.c,f:it.f}}));
+  foodDraft=foodDraft||{meals:[],fromDishes:true};foodDraft.meals.push({name:'Desayuno',date:today(),time:nowHM()<'11:00'?nowHM():'08:30',items:its});foodNote='';render();const el=document.getElementById('draft');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
 function dishChip(d){return `<button class="dish" onclick="addDish('${d.key}')"><b>${esc(d.name)}</b><span>${Math.round(d.kcal)} kcal · P${Math.round(d.p)}</span></button>`}
-function quickHtml(){const q=quickDishes(),n=dishes().length;if(!n)return '';return `<div class="sec" style="margin-top:22px"><span>${q.length?'Toca para combinar':'Tus platos'}</span><button class="linkbtn" onclick="comidaView='platos';render();window.scrollTo(0,0)">Mis platos (${n})</button></div>${q.length?`<div class="dishes q">${q.map(dishChip).join('')}</div>`:'<p class="small mute" style="margin:0">Ya has comido hoy lo que sueles comer a esta hora.</p>'}`}
-function addDish(key){const d=dishes().find(x=>x.key===key);if(!d)return;if(!foodDraft)foodDraft={name:'',items:[],confidence:'',fromDishes:true};const g=d.g||100;foodDraft.items.push({name:d.name,g:g,g0:g,base:{kcal:d.kcal,p:d.p,c:d.c,f:d.f}});foodNote='';render();const el=document.getElementById('draft');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
+function quickHtml(){const q=quickDishes(),n=dishes().length,hb=habitualBreakfast();if(!n)return '';const hbChip=hb?`<button class="dish" style="border:1px solid var(--green)" onclick="addMealCombo('${hb.id}')"><b>Desayuno de siempre</b><span>${Math.round(hb.kcal)} kcal · P${Math.round(hb.p)}</span></button>`:'';return `<div class="sec" style="margin-top:22px"><span>${q.length?'Toca para combinar':'Tus platos'}</span><button class="linkbtn" onclick="comidaView='platos';render();window.scrollTo(0,0)">Mis platos (${n})</button></div>${q.length||hbChip?`<div class="dishes q">${hbChip}${q.slice(0,hbChip?15:16).map(dishChip).join('')}</div>`:'<p class="small mute" style="margin:0">Ya has comido hoy lo que sueles comer a esta hora.</p>'}`}
+function addDish(key){const d=dishes().find(x=>x.key===key);if(!d)return;if(!foodDraft)foodDraft={meals:[{name:'',date:today(),time:nowHM(),items:[]}],fromDishes:true};const g=d.g||100;foodDraft.meals[foodDraft.meals.length-1].items.push({name:d.name,g:g,g0:g,base:{kcal:d.kcal,p:d.p,c:d.c,f:d.f}});foodNote='';render();const el=document.getElementById('draft');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
 function foodSuggestList(){const el=$('#foodSug');if(!el)return;const q=dnorm(foodNote);if(q.length<2){el.innerHTML='';return}const qs=q.split(' ');
   const m=dishes().filter(d=>{const n=dnorm(d.name);return qs.every(w=>n.includes(w))}).sort((a,b)=>b.count-a.count).slice(0,5);
   el.innerHTML=m.length?`<div class="dishes" style="margin-top:6px">${m.map(dishChip).join('')}</div>`:''}
@@ -794,30 +803,41 @@ async function analyzeFood(img,thumb){
     const T=S.targets,t=dayTotals(today()),content=[];
     if(img)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:img.split(',')[1]}});
     content.push({type:'text',text:`Objetivos diarios: ${T.kcal} kcal, P ${T.p} g, C ${T.c} g, G ${T.f} g. Llevo hoy: ${Math.round(t.kcal)} kcal, P ${Math.round(t.p)} g, C ${Math.round(t.c)} g, G ${Math.round(t.f)} g. Hora: ${new Date().toTimeString().slice(0,5)}. Objetivo: ${S.profile.goal}
-${img?'Analiza la foto de mi comida.'+(foodNote?' Detalles: '+foodNote:''):'Analiza esta comida: '+foodNote}
+Hoy es ${new Date().toLocaleDateString('es-ES',{weekday:'long'})} ${today()}; ayer fue ${dateAdd(today(),-1)}.
+${img?'Analiza la foto de mi comida.'+(foodNote?' Detalles: '+foodNote:''):'Esto es lo que he comido (puede ser una sola comida, parte de una o todo el día, incluso días anteriores): '+foodNote}
 Separa la comida en PLATOS o productos que se puedan comer o combinar por separado (p. ej. «salmón a la plancha», «quinoa», «ensalada mixta», «yogur natural», «pan»). NO descompongas preparaciones que son una unidad (bocadillo, sándwich, pizza, lasaña, tortilla de patatas, batido, guiso): van como un solo elemento con sus ingredientes dentro. Nombres cortos y genéricos, sin cantidades. Estima los gramos de forma realista (usa el plato y los cubiertos como referencia, cuenta aceites y salsas dentro de cada plato) y calcula kcal y macros de cada uno.
-Responde SOLO JSON: {"name":"nombre corto de la comida","items":[{"name":"","g":N,"kcal":N,"p":N,"c":N,"f":N}],"confidence":"alta|media|baja","advice":"1 frase: cómo encaja con mis objetivos de hoy"}`});
-    const r=await claudeJSON({max_tokens:1600,messages:[{role:'user',content}]});
-    r.items=(r.items||[]).map(it=>({name:it.name,g:+it.g||100,g0:+it.g||100,base:{kcal:+it.kcal||0,p:+it.p||0,c:+it.c||0,f:+it.f||0}}));
-    foodDraft={...r,thumb};render();
+Si describo varias comidas, agrúpalas en COMIDAS separadas (desayuno, media mañana, comida, merienda, cena…) con su fecha (YYYY-MM-DD; «ayer», «hoy»…) y hora aproximada si no la digo (desayuno 08:30, media mañana 11:30, comida 14:30, merienda 18:00, cena 21:30). Si solo es una comida, devuelve una.
+Responde SOLO JSON: {"meals":[{"name":"Desayuno|Comida|Cena…","date":"YYYY-MM-DD","time":"HH:MM","items":[{"name":"","g":N,"kcal":N,"p":N,"c":N,"f":N}]}],"confidence":"alta|media|baja","advice":"1 frase: cómo encaja con mis objetivos de hoy"}`});
+    const r=await claudeJSON({max_tokens:3000,messages:[{role:'user',content}]});
+    const ms=Array.isArray(r.meals)?r.meals:[{name:r.name,items:r.items||[]}];
+    foodDraft={confidence:r.confidence,advice:r.advice,thumb,meals:ms.filter(m=>m&&(m.items||[]).length).map(m=>({name:m.name||'',date:/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')?m.date:today(),time:/^\d{1,2}:\d{2}$/.test(m.time||'')?m.time.padStart(5,'0'):(SLOT_T[dnorm(m.name)]||nowHM()),
+      items:(m.items||[]).map(it=>({name:it.name,g:+it.g||100,g0:+it.g||100,base:{kcal:+it.kcal||0,p:+it.p||0,c:+it.c||0,f:+it.f||0}}))}))};
+    if(!foodDraft.meals.length){foodDraft=null;throw new Error('No he entendido la comida, prueba a describirla de otra forma')}
+    render();
   }catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=old}
 }
-function draftTotals(){return foodDraft.items.reduce((a,it)=>{const k=(+it.g||0)/it.g0;return {kcal:a.kcal+it.base.kcal*k,p:a.p+it.base.p*k,c:a.c+it.base.c*k,f:a.f+it.base.f*k}},{kcal:0,p:0,c:0,f:0})}
+function draftTotals(mi){const ms=mi==null?foodDraft.meals:[foodDraft.meals[mi]];return ms.flatMap(m=>m.items).reduce((a,it)=>{const k=(+it.g||0)/it.g0;return {kcal:a.kcal+it.base.kcal*k,p:a.p+it.base.p*k,c:a.c+it.base.c*k,f:a.f+it.base.f*k}},{kcal:0,p:0,c:0,f:0})}
 const itemLine=it=>{const k=(+it.g||0)/it.g0;return `${Math.round(it.base.kcal*k)} kcal · P${Math.round(it.base.p*k)} C${Math.round(it.base.c*k)} G${Math.round(it.base.f*k)}`};
 const totLine=t=>`${Math.round(t.kcal)} kcal · P${Math.round(t.p)} C${Math.round(t.c)} G${Math.round(t.f)}`;
-function draftName(){return foodDraft.name||foodDraft.items.map(i=>i.name).join(' + ')||'Comida'}
-function dropItem(i){foodDraft.items.splice(i,1);if(!foodDraft.items.length)foodDraft=null;render()}
-function draftCard(){const d=foodDraft;return `<div class="panel" id="draft" style="margin-top:12px"><div class="row" style="align-items:flex-start"><div class="grow"><div class="kicker">${d.fromDishes?'Combina platos y ajusta cantidades':'Confianza '+esc(d.confidence||'media')+' · ajusta los gramos'}</div><h2 style="font-size:22px;margin-top:4px">${esc(draftName())}</h2></div>${d.thumb?`<img class="thumb" src="${d.thumb}" alt="">`:''}</div>
-  ${d.items.map((it,i)=>`<div class="list-item"><div class="grow"><div class="small">${esc(it.name)}</div><div class="mute small" id="fi${i}">${itemLine(it)}</div></div><input style="width:76px;text-align:center;padding:10px" inputmode="decimal" value="${it.g}" oninput="foodDraft.items[${i}].g=this.value;updDraft(${i})"><span class="mute small">g</span><button class="icon-btn" style="width:34px;height:34px;font-size:15px" onclick="dropItem(${i})" aria-label="Quitar">×</button></div>`).join('')}
+function draftName(mi){const m=foodDraft.meals[mi];return m.name||m.items.map(i=>i.name).join(' + ')||'Comida'}
+function dropItem(mi,i){const m=foodDraft.meals[mi];m.items.splice(i,1);if(!m.items.length)foodDraft.meals.splice(mi,1);if(!foodDraft.meals.length)foodDraft=null;render()}
+function dropMeal(mi){foodDraft.meals.splice(mi,1);if(!foodDraft.meals.length)foodDraft=null;render()}
+const dayLabel=d=>d===today()?'hoy':d===dateAdd(today(),-1)?'ayer':new Date(d+'T12:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'});
+function draftCard(){const d=foodDraft,many=d.meals.length>1;return `<div class="panel" id="draft" style="margin-top:12px"><div class="row" style="align-items:flex-start"><div class="grow"><div class="kicker">${d.fromDishes?'Combina platos y ajusta cantidades':'Confianza '+esc(d.confidence||'media')+' · ajusta los gramos'}</div>${many?`<h2 style="font-size:22px;margin-top:4px">${d.meals.length} comidas</h2>`:''}</div>${d.thumb?`<img class="thumb" src="${d.thumb}" alt="">`:''}</div>
+  ${d.meals.map((m,mi)=>`<div style="${many?'margin-top:14px;padding-top:12px;border-top:1px solid var(--line)':''}"><div class="row" style="justify-content:space-between;align-items:center"><div><div class="${many?'':'kicker'}" style="${many?'font-weight:500':''}">${many?esc(draftName(mi)):''}</div>${many?'':`<h2 style="font-size:22px;margin-top:4px">${esc(draftName(mi))}</h2>`}<div class="mute small">${dayLabel(m.date)} · ${m.time}</div></div>${many?`<button class="icon-btn" style="width:34px;height:34px;font-size:15px" onclick="dropMeal(${mi})" aria-label="Quitar comida">×</button>`:''}</div>
+  ${m.items.map((it,i)=>`<div class="list-item"><div class="grow"><div class="small">${esc(it.name)}</div><div class="mute small" id="fi${mi}_${i}">${itemLine(it)}</div></div><input style="width:76px;text-align:center;padding:10px" inputmode="decimal" value="${it.g}" oninput="foodDraft.meals[${mi}].items[${i}].g=this.value;updDraft(${mi},${i})"><span class="mute small">g</span><button class="icon-btn" style="width:34px;height:34px;font-size:15px" onclick="dropItem(${mi},${i})" aria-label="Quitar">×</button></div>`).join('')}
+  ${many?`<div class="row mute small" style="justify-content:flex-end" id="fmt${mi}">${totLine(draftTotals(mi))}</div>`:''}</div>`).join('')}
   <div class="row" style="justify-content:space-between;margin-top:10px"><span class="mute">Total</span><b id="ftot">${totLine(draftTotals())}</b></div>
   ${d.advice?`<p class="small mute">${esc(d.advice)}</p>`:''}
-  <button class="btn" onclick="saveMeal()"><span>Guardar comida</span>${ARROW}</button><button class="btn ghost" onclick="foodDraft=null;render()">Descartar</button></div>`}
-function updDraft(i){$('#fi'+i).textContent=itemLine(foodDraft.items[i]);$('#ftot').textContent=totLine(draftTotals())}
+  <button class="btn" onclick="saveMeal()"><span>${many?'Guardar las '+d.meals.length+' comidas':'Guardar comida'}</span>${ARROW}</button><button class="btn ghost" onclick="foodDraft=null;render()">Descartar</button></div>`}
+function updDraft(mi,i){$('#fi'+mi+'_'+i).textContent=itemLine(foodDraft.meals[mi].items[i]);const e=$('#fmt'+mi);if(e)e.textContent=totLine(draftTotals(mi));$('#ftot').textContent=totLine(draftTotals())}
 function saveMeal(){
-  const t=draftTotals(),r=x=>Math.round(x*10)/10;
-  S.meals.push({id:'m'+Date.now(),date:today(),time:new Date().toTimeString().slice(0,5),name:draftName(),items:foodDraft.items.map(it=>{const k=(+it.g||0)/it.g0;return {name:it.name,g:+it.g||0,kcal:r(it.base.kcal*k),p:r(it.base.p*k),c:r(it.base.c*k),f:r(it.base.f*k)}}),kcal:r(t.kcal),p:r(t.p),c:r(t.c),f:r(t.f),thumb:foodDraft.thumb});
+  const r=x=>Math.round(x*10)/10,base=Date.now();let n=0;
+  foodDraft.meals.forEach((m,mi)=>{if(!m.items.length)return;const t=draftTotals(mi);
+    S.meals.push({id:'m'+(base+mi),date:m.date||today(),time:m.time||nowHM(),name:draftName(mi),items:m.items.map(it=>{const k=(+it.g||0)/it.g0;return {name:it.name,g:+it.g||0,kcal:r(it.base.kcal*k),p:r(it.base.p*k),c:r(it.base.c*k),f:r(it.base.f*k)}}),kcal:r(t.kcal),p:r(t.p),c:r(t.c),f:r(t.f),thumb:mi===0?foodDraft.thumb:null});n++});
+  S.meals.sort((a,b)=>(a.date+(a.time||''))<(b.date+(b.time||''))?-1:1);
   S.meals.forEach(m=>{if(m.thumb&&daysAgo(m.date)>45)m.thumb=null});
-  foodDraft=null;foodNote='';save();chime();toast('Comida guardada');render();
+  foodDraft=null;foodNote='';save();chime();toast(n>1?n+' comidas guardadas':'Comida guardada');render();
 }
 let delArm=null;
 function armed(id){if(delArm!==id){delArm=id;toast('Pulsa otra vez para borrar');setTimeout(()=>{if(delArm===id)delArm=null},3000);return false}delArm=null;return true}
@@ -1040,7 +1060,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.17 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.18 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1070,7 +1090,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.17';
+const APP_VERSION='3.18';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
