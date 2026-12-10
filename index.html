@@ -78,6 +78,10 @@ label{display:block;font-size:13px;color:var(--mute);margin:16px 0 8px}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;opacity:.75}
 @keyframes sp{to{transform:rotate(360deg)}}
 .toast{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);background:#262626;padding:11px 18px;border-radius:14px;z-index:80;max-width:90%;font-size:14.5px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.cap::first-letter{text-transform:uppercase}.xrow{cursor:pointer}.xrow .chev{transition:transform .2s;color:var(--dim);font-size:13px}.xrow.open .chev{transform:rotate(90deg)}
+.xbody{padding:2px 0 10px 12px;border-left:2px solid var(--line);margin:0 0 8px 4px}
+.xline{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:5px 0}.xline span:last-child{color:var(--mute);white-space:nowrap}
+.dbtbl{width:100%;border-collapse:collapse;font-size:13.5px}.dbtbl td,.dbtbl th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right}.dbtbl td:first-child,.dbtbl th:first-child{text-align:left}.dbtbl th{color:var(--mute);font-weight:400}
 details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:12px;list-style:none}
 details summary::-webkit-details-marker{display:none}
 details summary::before{content:'+ '}details[open] summary::before{content:'– '}
@@ -438,7 +442,7 @@ function chatLayout(){document.body.classList.toggle('coach',tab==='coach');if(t
 if(window.visualViewport){visualViewport.addEventListener('resize',fitCoach);visualViewport.addEventListener('scroll',fitCoach)}
 function render(){
   $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join('');
-  const _r=({hoy:renderHoy,entrenar:renderEntrenar,comida:renderComida,progreso:renderProgreso,coach:renderCoach,ajustes:renderAjustes}[tab])();$('#main').innerHTML=_r;chatLayout();
+  const _r=({hoy:renderHoy,entrenar:renderEntrenar,comida:renderComida,progreso:renderProgreso,coach:renderCoach,ajustes:renderAjustes,datos:renderDatos}[tab])();$('#main').innerHTML=_r;chatLayout();
 }
 function hdr(kicker,title,right=''){return `<div class="top"><div><div class="kicker cap">${kicker}</div><h1>${title}</h1></div>${right}</div>`}
 
@@ -759,9 +763,9 @@ function habitualBreakfast(){const g={},keyOf=m=>mealParts(m).map(i=>dnorm(i.nam
   const best=Object.values(g).sort((a,b)=>b.n-a.n||(a.last<b.last?1:-1))[0];if(!best)return null;
   return S.meals.some(m=>m.date===today()&&keyOf(m)===best.key)?null:best.m}
 function addMealCombo(id){const m=S.meals.find(x=>x.id===id);if(!m)return;const its=mealParts(m).map(it=>({name:it.name,g:it.g||100,g0:it.g||100,base:{kcal:it.kcal,p:it.p,c:it.c,f:it.f}}));
-  foodDraft=foodDraft||{meals:[],fromDishes:true};foodDraft.meals.push({name:'Desayuno',date:today(),time:nowHM()<'11:00'?nowHM():'08:30',items:its});foodNote='';render();const el=document.getElementById('draft');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
+  foodDraft=foodDraft||{meals:[],fromDishes:true};foodDraft.meals.push({combo:id,name:'Desayuno',date:today(),time:nowHM()<'11:00'?nowHM():'08:30',items:its});foodNote='';render();const el=document.getElementById('draft');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
 function dishChip(d){return `<button class="dish" onclick="addDish('${d.key}')"><b>${esc(d.name)}</b><span>${Math.round(d.kcal)} kcal · P${Math.round(d.p)}</span></button>`}
-function quickHtml(){const q=quickDishes(),n=dishes().length,hb=habitualBreakfast();if(!n)return '';const hbChip=hb?`<button class="dish" style="border:1px solid var(--green)" onclick="addMealCombo('${hb.id}')"><b>Desayuno de siempre</b><span>${Math.round(hb.kcal)} kcal · P${Math.round(hb.p)}</span></button>`:'';return `<div class="sec" style="margin-top:22px"><span>${q.length?'Toca para combinar':'Tus platos'}</span><button class="linkbtn" onclick="comidaView='platos';render();window.scrollTo(0,0)">Mis platos (${n})</button></div>${q.length||hbChip?`<div class="dishes q">${hbChip}${q.slice(0,hbChip?15:16).map(dishChip).join('')}</div>`:'<p class="small mute" style="margin:0">Ya has comido hoy lo que sueles comer a esta hora.</p>'}`}
+function quickHtml(){const q=quickDishes(),n=dishes().length,hb0=habitualBreakfast(),hb=hb0&&!(foodDraft&&foodDraft.meals.some(m=>m.combo===hb0.id))?hb0:null;if(!n)return '';const hbChip=hb?`<button class="dish" style="border:1px solid var(--green)" onclick="addMealCombo('${hb.id}')"><b>Desayuno de siempre</b><span>${Math.round(hb.kcal)} kcal · P${Math.round(hb.p)}</span></button>`:'';return `<div class="sec" style="margin-top:22px"><span>${q.length?'Toca para combinar':'Tus platos'}</span><button class="linkbtn" onclick="comidaView='platos';render();window.scrollTo(0,0)">Mis platos (${n})</button></div>${q.length||hbChip?`<div class="dishes q">${hbChip}${q.slice(0,hbChip?15:16).map(dishChip).join('')}</div>`:'<p class="small mute" style="margin:0">Ya has comido hoy lo que sueles comer a esta hora.</p>'}`}
 function addDish(key){const d=dishes().find(x=>x.key===key);if(!d)return;if(!foodDraft)foodDraft={meals:[{name:'',date:today(),time:nowHM(),items:[]}],fromDishes:true};const g=d.g||100;foodDraft.meals[foodDraft.meals.length-1].items.push({name:d.name,g:g,g0:g,base:{kcal:d.kcal,p:d.p,c:d.c,f:d.f}});foodNote='';render();const el=document.getElementById('draft');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})}
 function foodSuggestList(){const el=$('#foodSug');if(!el)return;const q=dnorm(foodNote);if(q.length<2){el.innerHTML='';return}const qs=q.split(' ');
   const m=dishes().filter(d=>{const n=dnorm(d.name);return qs.every(w=>n.includes(w))}).sort((a,b)=>b.count-a.count).slice(0,5);
@@ -785,7 +789,8 @@ function renderComida(){
   <div id="foodSug"></div>
   ${foodDraft?draftCard():''}
   <div class="sec"><span>Hoy</span><span>${meals.length} ${meals.length===1?'comida':'comidas'}</span></div>
-  ${meals.length?meals.map(m=>`<div class="list-item">${m.thumb?`<img class="thumb" src="${m.thumb}" alt="">`:''}<div class="grow"><div>${esc(m.name)}</div><div class="mute small">${m.time} · ${Math.round(m.kcal)} kcal · P${Math.round(m.p)} C${Math.round(m.c)} G${Math.round(m.f)}</div></div><button class="icon-btn" onclick="delMeal('${m.id}')">×</button></div>`).join(''):'<p class="mute small">Aún no has registrado nada hoy.</p>'}
+  ${meals.length?meals.sort((a,b)=>(a.time||'')<(b.time||'')?-1:1).map(m=>mealRow(m)).join(''):'<p class="mute small">Aún no has registrado nada hoy.</p>'}
+  <button class="linkbtn" style="margin-top:10px" onclick="openDb('comida','comidas')">Ver todos los días →</button>
   ${foodAdvice?`<div class="panel" style="margin-top:12px"><div class="kicker">Sugerencia</div><div class="small" style="white-space:pre-wrap;margin-top:6px">${md(foodAdvice)}</div></div>`:''}
   <button class="btn sec" id="adviceBtn" onclick="foodSuggest()"><span>¿Qué me conviene comer ahora?</span>${ARROW}</button>
   <div class="sec"><span>Últimos 7 días</span><span>${wk.length} con registros</span></div>
@@ -840,6 +845,30 @@ function saveMeal(){
   foodDraft=null;foodNote='';save();chime();toast(n>1?n+' comidas guardadas':'Comida guardada');render();
 }
 let delArm=null;
+const OPEN=new Set();let dbTab='comidas',dbQ='';
+function tog(k){OPEN.has(k)?OPEN.delete(k):OPEN.add(k);render()}
+const mline=t=>`${Math.round(t.kcal||0)} kcal · P${Math.round(t.p||0)} C${Math.round(t.c||0)} G${Math.round(t.f||0)}`;
+function mealRow(m,showDate){const k='m:'+m.id,o=OPEN.has(k),its=mealParts(m);
+  return `<div class="list-item xrow ${o?'open':''}" onclick="tog('${k}')">${m.thumb?`<img class="thumb" src="${m.thumb}" alt="">`:''}<div class="grow"><div>${esc(m.name)}</div><div class="mute small">${showDate?fmtDate(m.date)+' · ':''}${m.time||''} · ${mline(m)}</div></div><span class="chev">›</span></div>
+  ${o?`<div class="xbody">${its.map(i=>`<div class="xline"><span>${esc(i.name)}${i.g?` <span class="dim">${Math.round(i.g)} g</span>`:''}</span><span>${mline(i)}</span></div>`).join('')}<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="chip" onclick="event.stopPropagation();delMeal('${m.id}')">Borrar</button></div></div>`:''}`}
+function workoutRow(w){const k='w:'+w.id,o=OPEN.has(k),ns=(w.exercises||[]).reduce((a,e)=>a+(e.sets||[]).filter(x=>x.done!==false).length,0);
+  return `<div class="list-item xrow ${o?'open':''}" onclick="tog('${k}')"><div class="grow"><div>${esc(w.title||'Entreno')}</div><div class="mute small">${fmtDate(w.date)} · ${locName(w.location)}${w.minutes?' · '+w.minutes+' min':''}${ns?' · '+ns+' series':''}${w.run?' · '+esc(runSummary(w.run)):''}</div></div><span class="chev">›</span></div>
+  ${o?`<div class="xbody">${(w.exercises||[]).map(e=>`<div class="xline"><span>${esc(e.name)}${e.target?` <span class="dim">${esc(e.target)}</span>`:''}</span><span>${(e.sets||[]).filter(x=>x.done!==false).map(x=>fmtSet(x,e)).join(' · ')}</span></div>`).join('')}${w.run?`<div class="xline"><span>Carrera</span><span>${esc(runSummary(w.run))}</span></div>`:''}${w.rpe?`<div class="xline"><span>Esfuerzo</span><span>RPE ${w.rpe}</span></div>`:''}${w.notes?`<p class="small mute" style="margin:6px 0">${esc(w.notes)}</p>`:''}<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="chip" onclick="event.stopPropagation();delWorkout('${w.id}')">Borrar</button></div></div>`:''}`}
+function renderDatos(){
+  const q=dnorm(dbQ),hit=t=>!q||dnorm(t).includes(q);let body='';
+  if(dbTab==='comidas'){const days={};S.meals.filter(m=>hit(m.name+' '+mealParts(m).map(i=>i.name).join(' ')+' '+m.date)).forEach(m=>(days[m.date]=days[m.date]||[]).push(m));
+    const ds=Object.keys(days).sort().reverse();
+    body=ds.length?ds.map(d=>{const ms=days[d].sort((a,b)=>(a.time||'')<(b.time||'')?-1:1),t=ms.reduce((a,m)=>({kcal:a.kcal+(+m.kcal||0),p:a.p+(+m.p||0),c:a.c+(+m.c||0),f:a.f+(+m.f||0)}),{kcal:0,p:0,c:0,f:0}),k='d:'+d,o=OPEN.has(k)||!!q;
+      return `<div class="list-item xrow ${o?'open':''}" onclick="tog('${k}')"><div class="grow"><div class="cap">${esc(dayLabel(d))}${d!==today()&&d!==dateAdd(today(),-1)?'':' · '+fmtDate(d)}</div><div class="mute small">${ms.length} ${ms.length===1?'comida':'comidas'} · ${mline(t)}</div></div><span class="chev">›</span></div>${o?`<div class="xbody">${ms.map(m=>mealRow(m)).join('')}</div>`:''}`}).join(''):'<p class="mute">Nada por aquí.</p>'}
+  else if(dbTab==='entrenos'){const ws=[...S.workouts].filter(w=>hit((w.title||'')+' '+(w.exercises||[]).map(e=>e.name).join(' ')+' '+w.date)).sort((a,b)=>String(a.date)<String(b.date)?1:-1);body=ws.length?ws.map(workoutRow).join(''):'<p class="mute">Nada por aquí.</p>'}
+  else if(dbTab==='medidas'){const ms=[...S.metrics].sort((a,b)=>a.date<b.date?1:-1);body=ms.length?`<table class="dbtbl"><tr><th>Fecha</th><th>Peso</th><th>Cintura</th><th>Pecho</th><th>Brazo</th><th>Muslo</th></tr>${ms.map(m=>`<tr><td>${fmtDate(m.date)}</td>${['weight','waist','chest','arm','thigh'].map(k=>`<td>${m[k]!=null&&m[k]!==''&&+m[k]?m[k]:'<span class="dim">—</span>'}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="mute">Sin medidas.</p>'}
+  else {const hs=[...S.health].filter(h=>Object.keys(h).some(k=>k!=='date'&&+h[k])).sort((a,b)=>a.date<b.date?1:-1);body=hs.length?`<table class="dbtbl"><tr><th>Fecha</th><th>Pasos</th><th>Kcal act.</th><th>Pulso</th><th>VFC</th></tr>${hs.map(h=>`<tr><td>${fmtDate(h.date)}</td>${['steps','activeKcal','restHR','hrv'].map(k=>`<td>${+h[k]?Math.round(h[k]):'<span class="dim">—</span>'}</td>`).join('')}</tr>`).join('')}</table>`:'<p class="mute">Sin datos de salud.</p>'}
+  const hn=S.health.filter(h=>Object.keys(h).some(k=>k!=='date'&&+h[k])).length,tabs=[['comidas','Comidas',S.meals.length],['entrenos','Entrenos',S.workouts.length],['medidas','Medidas',S.metrics.length]].concat(hn?[['salud','Salud',hn]]:[]);
+  return hdr('Todo tu historial','Base de datos',`<button class="icon-btn" onclick="go(dbBack||'progreso')">✕</button>`)+`<p class="mute small" style="margin-top:-8px">Todo lo que hay en tu hoja de Google. Toca una fila para ver el detalle.</p>
+  <div class="chips sm" style="margin-bottom:10px">${tabs.map(([k,l,n])=>`<button class="chip ${dbTab===k?'on':''}" onclick="dbTab='${k}';render()">${l} <span class="dim">${n}</span></button>`).join('')}</div>
+  ${dbTab==='comidas'||dbTab==='entrenos'?`<div class="field"><span>Buscar</span><input value="${esc(dbQ)}" oninput="dbQ=this.value;clearTimeout(window._dbt);window._dbt=setTimeout(()=>{render();const i=document.querySelector('#main .field input');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)" placeholder="${dbTab==='comidas'?'pollo, desayuno, 2026-12…':'dominadas, tirón…'}" autocomplete="off"></div>`:''}
+  ${body}`}
+let dbBack='progreso';function openDb(from,t){dbBack=from;if(t)dbTab=t;OPEN.clear();go('datos')}
 function armed(id){if(delArm!==id){delArm=id;toast('Pulsa otra vez para borrar');setTimeout(()=>{if(delArm===id)delArm=null},3000);return false}delArm=null;return true}
 function delMeal(id){if(!armed(id))return;S.meals=S.meals.filter(m=>m.id!==id);markDel('meals',id);save();render()}
 async function foodSuggest(){
@@ -875,7 +904,7 @@ function multiChart(){
 function renderProgreso(){
   const met=MET.find(m=>m[0]===metricSel),unit=met[2],pts=S.metrics.filter(m=>m[metricSel]!=null&&m[metricSel]!=='').map(m=>({x:m.date,y:+m[metricSel]})).sort((a,b)=>a.x<b.x?-1:1);
   const last=pts[pts.length-1],delta=pts.length>1?last.y-pts[0].y:null,ms=muscleSets(),exNames=[...new Set(S.workouts.flatMap(w=>w.exercises.map(e=>e.name)))].sort(),wk=setsByWeek(),wcount=S.workouts.filter(w=>daysAgo(w.date)<7).length;
-  return hdr('Tu evolución','Progreso')+`
+  return hdr('Tu evolución','Progreso',`<button class="linkbtn" onclick="openDb('progreso')">Base de datos</button>`)+`
   <div class="panel"><h2>Todas las medidas</h2><div class="small mute">Peso y medidas juntos · cambio en % desde el primer registro de cada uno</div>${multiChart()}</div>
   <div class="sec"><span>Por separado</span></div>
   <div class="chips sm">${MET.map(([k,l])=>`<button class="chip ${metricSel===k?'on':''}" onclick="metricSel='${k}';render()">${l}</button>`).join('')}</div>
@@ -1048,6 +1077,7 @@ function renderAjustes(){
   ${(()=>{const u=(S.usage||{})[today().slice(0,7)];return u?`<p class="small mute">Este mes: ${u.n} llamadas · ${fmtNum(u.i/1000)}k tokens de entrada · ${fmtNum(u.o/1000)}k de salida. El gasto exacto lo ves en console.anthropic.com.</p>`:''})()}
   <button class="btn sec" id="testBtn" onclick="testKey()"><span>Guardar y probar conexión</span>${ARROW}</button>
   ${syncSection()}
+  <button class="btn sec" onclick="openDb('ajustes')"><span>Ver base de datos</span>${ARROW}</button>
   <div class="sec"><span>Sonido</span></div>
   <div class="field"><span>Sonar aunque el iPhone esté en silencio</span><input type="checkbox" id="s_loud" ${st.loud?'checked':''} style="width:26px;height:26px;-webkit-appearance:checkbox;appearance:auto;flex:none" onchange="S.settings.loud=this.checked;save(true);setSession()"></div>
   <p class="small mute">Si lo activas, los avisos suenan con el modo silencio puesto, pero pueden pausar tu música. Sin activarlo, la música baja un momento y sigue.</p>
@@ -1060,7 +1090,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.18 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.19 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1090,7 +1120,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.18';
+const APP_VERSION='3.19';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
