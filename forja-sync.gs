@@ -79,7 +79,7 @@ function mergeData(d) {
   out.workouts = byId(cur.workouts, d.workouts, del.workouts).sort((a, b) => String(a.date) < String(b.date) ? -1 : 1);
   out.meals = byId(cur.meals, d.meals, del.meals).sort((a, b) => (String(a.date) + (a.time || '')) < (String(b.date) + (b.time || '')) ? -1 : 1);
   const mt = {}; (cur.metrics || []).concat(d.metrics || []).forEach(x => { if (x && x.date) mt[x.date] = Object.assign({}, mt[x.date] || {}, x); });
-  out.metrics = Object.keys(mt).sort().map(k => mt[k]);
+  out.metrics = Object.keys(mt).sort().map(k => { const r = { date: k }; Object.keys(mt[k]).forEach(f => { const x = mt[k][f]; if (f !== 'date' && x !== '' && x != null && Number(x) !== 0) r[f] = x; }); return r; }).filter(r => Object.keys(r).length > 1);
   if (!d.profile) out.profile = cur.profile;
   if (!d.targets) out.targets = cur.targets;
   if (d.health == null) out.health = [];
@@ -142,7 +142,7 @@ function upsertHealth(rows) {
     ['Pasos', 'Pulso reposo', 'HRV ms', 'Kcal activas', 'Peso kg'].forEach(c => { if (r[c] === 0 || r[c] === '0') r[c] = ''; });
     cur[date] = r;
   });
-  const out = Object.keys(cur).sort().map(k => H.Salud.map(c => v(cur[k][c])));
+  const out = Object.keys(cur).sort().filter(k => H.Salud.some(c => c !== 'Fecha' && cur[k][c] !== '' && cur[k][c] != null && Number(cur[k][c]) !== 0)).map(k => H.Salud.map(c => v(cur[k][c])));
   put('Salud', out);
 }
 function sleepH(n) { return n > 1440 ? +(n / 3600).toFixed(2) : n > 24 ? +(n / 60).toFixed(2) : +n.toFixed(2); }
