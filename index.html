@@ -288,8 +288,9 @@ function load(){
   return structuredClone(DEFAULT);
 }
 if(S.active&&!S.activeAt){S.activeAt=Date.now();S.settings.dirty=true}
-let activeHash=JSON.stringify(S.active||null);
-function save(noSync){S.setup=setup;{const h=JSON.stringify(S.active||null);if(h!==activeHash){S.activeAt=Date.now();noSync=false}activeHash=h}if(!noSync)S.settings.dirty=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Memoria del dispositivo llena')}if(!noSync)scheduleSync()}
+let activeHash=JSON.stringify(S.active||null),chatHash=JSON.stringify(S.chat||[]);
+if((S.chat||[]).length&&!S.chatAt){S.chatAt=Date.now();S.settings.dirty=true}
+function save(noSync){S.setup=setup;{const h=JSON.stringify(S.active||null);if(h!==activeHash){S.activeAt=Date.now();noSync=false}activeHash=h;const c=JSON.stringify(S.chat||[]);if(c!==chatHash){S.chatAt=Date.now();noSync=false}chatHash=c}if(!noSync)S.settings.dirty=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Memoria del dispositivo llena')}if(!noSync)scheduleSync()}
 let saveT;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,500)}
 function toast(t,ms=3200){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),ms)}
 
@@ -482,7 +483,7 @@ Tiempo: ${setup.min} min de trabajo. El usuario hace su propio calentamiento y v
 Tipo: ${setup.type}${setup.type==='Auto'?' (decide tú: fuerza, carrera, combinado o recuperación)':''}
 Notas: ${setup.notes||'ninguna'}
 
-Si hace tiempo que no entrena varios grupos, NO intentes trabajarlos todos en esta sesión: céntrate en 2-3 grupos o un patrón (empuje, tirón o pierna) con volumen suficiente; el resto se cubrirá en las siguientes sesiones.
+Ejercicios unilaterales (a una mano, a una pierna, por lado, búlgaras, remo a una mano…): las repeticiones o el tiempo son POR LADO y se hacen ambos lados en cada serie; indícalo en target (p. ej. «12 por lado») y cuenta ese tiempo extra. Si hace tiempo que no entrena varios grupos, NO intentes trabajarlos todos en esta sesión: céntrate en 2-3 grupos o un patrón (empuje, tirón o pierna) con volumen suficiente; el resto se cubrirá en las siguientes sesiones.
 Decide según los grupos trabajados y cuándo, el rendimiento previo (sobrecarga progresiva concreta), la recuperación y el plan de carrera. Ajusta ejercicios y series al tiempo real contando descansos. Solo ejercicios posibles con ese material. Respeta las limitaciones de salud.
 Sé muy breve. Responde SOLO con JSON:
 {"title":"2-4 palabras","why":"máx 12 palabras","exercises":[{"name":"nombre en español","en":"nombre en inglés estilo ExerciseDB (p. ej. pull-up, chest dip, push-up, inverted row, barbell full squat, crunch floor)","muscles":[""],"type":"reps|time","sets":3,"target":"8-10","rest":90,"load":"máx 3 palabras o vacío","goal":"meta concreta, máx 6 palabras"}],"run":null}
@@ -820,7 +821,7 @@ function saveMeal(){
 }
 let delArm=null;
 function armed(id){if(delArm!==id){delArm=id;toast('Pulsa otra vez para borrar');setTimeout(()=>{if(delArm===id)delArm=null},3000);return false}delArm=null;return true}
-function delMeal(id){if(!armed(id))return;S.meals=S.meals.filter(m=>m.id!==id);save();render()}
+function delMeal(id){if(!armed(id))return;S.meals=S.meals.filter(m=>m.id!==id);markDel('meals',id);save();render()}
 async function foodSuggest(){
   const b=$('#adviceBtn');b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Pensando</span>';
   try{
@@ -883,7 +884,7 @@ function addMetric(){
   const ex=S.metrics.find(x=>x.date===date);ex?Object.assign(ex,m):S.metrics.push(m);
   S.metrics.sort((a,b)=>a.date<b.date?-1:1);save();toast('Medidas guardadas');render();
 }
-function delWorkout(id){if(!armed(id))return;S.workouts=S.workouts.filter(w=>w.id!==id);save();render()}
+function delWorkout(id){if(!armed(id))return;S.workouts=S.workouts.filter(w=>w.id!==id);markDel('workouts',id);save();render()}
 async function doCheckin(){
   const b=$('#ciBtn');b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Analizando tu semana</span>';
   try{
@@ -937,7 +938,9 @@ async function sendChat(){
 
 /* ---------- SINCRONIZACIÓN: la hoja de Google es la base de datos ---------- */
 let syncT=null,syncing=false;
-function exportable(){return {workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets,active:S.active||null,activeAt:S.activeAt||0}}
+function chatTail(){const out=[];let n=0;for(const m of (S.chat||[]).slice(-40).reverse()){n+=(m.content||'').length+40;if(n>45000)break;out.unshift({role:m.role,content:m.content})}return out}
+function markDel(k,id){S.deleted=S.deleted||{workouts:[],meals:[]};(S.deleted[k]=S.deleted[k]||[]).push(id);S.deleted[k]=S.deleted[k].slice(-500)}
+function exportable(){return {deleted:S.deleted||{workouts:[],meals:[]},workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets,active:S.active||null,activeAt:S.activeAt||0,chat:chatTail(),chatAt:S.chatAt||0}}
 function syncErr(e){return /secreto/i.test(e.message)?'El script no acepta este dispositivo. Vuelve a pegar el enlace del script en Ajustes → Conexiones y pulsa Conectar.':'No se pudo conectar con la hoja: '+e.message}
 function ensureToken(){if(!S.settings.syncToken){const a=new Uint8Array(18);crypto.getRandomValues(a);S.settings.syncToken=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}}
 function scheduleSync(){if(!S.settings.syncUrl)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(true),5000)}
@@ -950,19 +953,22 @@ async function syncNow(silent){
 }
 function applyRemote(d){
   const thumbs={};S.meals.forEach(m=>{if(m.thumb)thumbs[m.id]=m.thumb});
-  S.workouts=d.workouts||[];S.meals=(d.meals||[]).map(m=>thumbs[m.id]?{...m,thumb:thumbs[m.id]}:m);
+  const gone=d.deleted||{workouts:[],meals:[]},keepLocal=(loc,rem,k)=>{const ids=new Set((rem||[]).map(x=>x.id)),dl=new Set([...(gone[k]||[]),...((S.deleted||{})[k]||[])]);const extra=loc.filter(x=>x.id&&!ids.has(x.id)&&!dl.has(x.id));if(extra.length)S.settings.dirty=true;return (rem||[]).concat(extra)};
+  const lw=keepLocal(S.workouts,d.workouts,'workouts'),lm=keepLocal(S.meals,d.meals,'meals');
+  S.workouts=lw.sort((a,b)=>String(a.date)<String(b.date)?-1:1);S.meals=lm.map(m=>thumbs[m.id]?{...m,thumb:thumbs[m.id]}:m);
   S.metrics=d.metrics||[];S.health=d.health||[];
   S.health.forEach(h=>{if(h.weight!=null){const m=S.metrics.find(x=>x.date===h.date);if(!m)S.metrics.push({date:h.date,weight:h.weight});else if(m.weight==null)m.weight=h.weight}});
   S.metrics.sort((a,b)=>a.date<b.date?-1:1);
   if(d.profile){const eq=Object.assign({},S.profile.equipment,d.profile.equipment||{});S.profile=Object.assign({},S.profile,d.profile,{equipment:eq})}
   if(d.targets&&d.targets.kcal)S.targets=Object.assign({},S.targets,d.targets);
+  if(d.chatAt!=null&&(+d.chatAt||0)>(S.chatAt||0)){S.chat=Array.isArray(d.chat)?d.chat:[];S.chatAt=+d.chatAt;chatHash=JSON.stringify(S.chat)}
   if(d.activeAt!=null&&(+d.activeAt||0)>(S.activeAt||0)&&!$('#fs').classList.contains('on')){S.active=d.active||null;S.activeAt=+d.activeAt;activeHash=JSON.stringify(S.active)}
 }
 async function pullSync(force){
   const u=S.settings.syncUrl,tk=S.settings.syncToken;if(!u||!tk)return false;
   if(S.settings.dirty&&!force){await syncNow(true);if(S.settings.dirty)return false}
   try{const r=await fetch(u+'?token='+encodeURIComponent(tk));const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');if(!j.data){await syncNow(true);return false}
-    applyRemote(j.data);S.settings.lastSync=Date.now();S.settings.dirty=false;save(true);
+    S.settings.dirty=false;applyRemote(j.data);S.settings.lastSync=Date.now();const again=S.settings.dirty;save(true);if(again)scheduleSync();
     const typing=document.activeElement&&document.activeElement.matches('input,textarea');if(!typing&&!$('#fs').classList.contains('on'))render();return true}
   catch(e){if(force)toast(syncErr(e),7000);return false}
 }
@@ -1034,7 +1040,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.15.1 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.17 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1064,7 +1070,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.15.1';
+const APP_VERSION='3.17';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
