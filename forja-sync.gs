@@ -22,7 +22,8 @@ function derivedToken() {
 
 function doPost(e) {
   const b = JSON.parse(e.postData.contents);
-  const hae = b.data && Array.isArray(b.data.metrics);   // app Health Auto Export
+  // app Health Auto Export: {data:{metrics:[{name, data:[...]}]}} — la app Up siempre manda también «meals»
+  const hae = !!(b.data && !('meals' in b.data) && Array.isArray(b.data.metrics) && b.data.metrics.some(m => m && m.name && Array.isArray(m.data)));
   if (hae || !b.data) PROPS.setProperty('LAST_HEALTH', new Date().toISOString() + ' ' + String(e.postData.contents).replace(/"token"\s*:\s*"[^"]*"/, '"token":"…"').slice(0, 1500));
   if (!b.token && e.parameter && e.parameter.token) b.token = e.parameter.token;
   // Dispositivo nuevo: se registra, pero si la hoja ya tiene datos NO se sobrescribe; la app los carga primero.
@@ -65,7 +66,27 @@ const PERFIL = [['Edad', 'age'], ['Sexo', 'sex'], ['Altura cm', 'height'], ['Obj
   ['Material casa', 'eq.casa'], ['Material gym', 'eq.gym'], ['Material sin material', 'eq.nada'],
   ['Objetivo kcal', 't.kcal'], ['Objetivo proteína g', 't.p'], ['Objetivo hidratos g', 't.c'], ['Objetivo grasa g', 't.f']];
 
+// Fusiona con lo que ya hay en la hoja: un dispositivo desactualizado nunca borra lo que otro guardó.
+function mergeData(d) {
+  const del = JSON.parse(PROPS.getProperty('DELETED') || '{"workouts":[],"meals":[]}');
+  const inc = d.deleted || {};
+  ['workouts', 'meals'].forEach(k => { del[k] = Array.from(new Set((del[k] || []).concat(inc[k] || []))).slice(-1000); });
+  PROPS.setProperty('DELETED', JSON.stringify(del));
+  let cur = null; try { cur = readAll(); } catch (e) { cur = null; }
+  if (!cur) return d;
+  const byId = (oldA, newA, gone) => { const m = {}, order = []; (oldA || []).concat(newA || []).forEach(x => { if (!x || !x.id) return; if (!(x.id in m)) order.push(x.id); m[x.id] = x; }); return order.filter(id => gone.indexOf(id) < 0).map(id => m[id]); };
+  const out = Object.assign({}, d);
+  out.workouts = byId(cur.workouts, d.workouts, del.workouts).sort((a, b) => String(a.date) < String(b.date) ? -1 : 1);
+  out.meals = byId(cur.meals, d.meals, del.meals).sort((a, b) => (String(a.date) + (a.time || '')) < (String(b.date) + (b.time || '')) ? -1 : 1);
+  const mt = {}; (cur.metrics || []).concat(d.metrics || []).forEach(x => { if (x && x.date) mt[x.date] = Object.assign({}, mt[x.date] || {}, x); });
+  out.metrics = Object.keys(mt).sort().map(k => mt[k]);
+  if (!d.profile) out.profile = cur.profile;
+  if (!d.targets) out.targets = cur.targets;
+  if (d.health == null) out.health = [];
+  return out;
+}
 function writeAll(d) {
+  d = mergeData(d);
   const ws = d.workouts || [], ent = [], car = [];
   ws.forEach(w => {
     const base = [w.id, w.date, w.location || '', w.title || ''];
@@ -82,6 +103,7 @@ function writeAll(d) {
   put('Medidas', (d.metrics || []).map(m => [m.date, v(m.weight), v(m.waist), v(m.chest), v(m.arm), v(m.thigh)]));
   upsertHealth(d.health || []);
   if (d.activeAt != null) writeActive(d.active, d.activeAt);
+  if (d.chatAt != null) writeActive(d.chat, d.chatAt, 'Chat');
   const p = d.profile || {}, eq = p.equipment || {}, t = d.targets || {};
   const val = k => k.startsWith('eq.') ? eq[k.slice(3)] : k.startsWith('t.') ? t[k.slice(2)] : p[k];
   put('Perfil', PERFIL.map(([l, k]) => [l, v(val(k))]));
@@ -155,24 +177,25 @@ function readAll() {
   const pf = {}; read('Perfil').forEach(r => { pf[r['Campo']] = r['Valor']; });
   const profile = { equipment: {} }, targets = {};
   PERFIL.forEach(([l, k]) => { const x = pf[l]; if (x === undefined || x === '') return; if (k.startsWith('eq.')) profile.equipment[k.slice(3)] = String(x); else if (k.startsWith('t.')) targets[k.slice(2)] = num(x); else profile[k] = (k === 'age' || k === 'height') ? num(x) : String(x); });
-  const act = readActive();
-  return { workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt };
+  const act = readActive(), chat = readActive('Chat');
+  const deleted = JSON.parse(PROPS.getProperty('DELETED') || '{"workouts":[],"meals":[]}');
+  return { deleted: deleted, workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt, chat: chat.active, chatAt: chat.activeAt };
 }
 
 /* ---------- entreno en curso (para seguirlo en otro dispositivo) ---------- */
-function writeActive(a, at) {
-  at = Number(at) || 0;
+function writeActive(a, at, name) {
+  at = Number(at) || 0; name = name || 'En curso';
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName('En curso');
-  if (!sh) { sh = ss.insertSheet('En curso'); sh.hideSheet(); }
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.hideSheet(); }
   const cur = Number(sh.getRange('B1').getValue()) || 0;
   if (at < cur) return;                       // ya hay un estado más reciente de otro dispositivo
   const json = a ? JSON.stringify(a) : '';
   if (json.length > 49000) return;
   sh.getRange('A1:B1').setNumberFormat('@').setValues([[json, String(at)]]);
 }
-function readActive() {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('En curso');
+function readActive(name) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name || 'En curso');
   if (!sh) return { active: null, activeAt: 0 };
   const row = sh.getRange('A1:B1').getValues()[0];
   try { return { active: row[0] ? JSON.parse(row[0]) : null, activeAt: Number(row[1]) || 0 }; } catch (e) { return { active: null, activeAt: 0 }; }
