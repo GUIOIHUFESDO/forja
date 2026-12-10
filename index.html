@@ -112,14 +112,10 @@ ol.steps{padding-left:20px;margin:10px 0 4px}ol.steps li{margin:5px 0}
 .send{width:44px;height:44px;border-radius:50%;background:var(--green);color:#0c0c0c;border:0;flex:none;display:flex;align-items:center;justify-content:center}
 .send svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .send:disabled{opacity:.5}
-body.kb nav.tabs{display:none}
 body.coach{overflow:hidden}
 body.coach main{padding:0}
-.coachshell{position:fixed;left:0;right:0;top:0;height:100%;display:flex;flex-direction:column;max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 22px) 16px 64px;box-sizing:border-box;z-index:5}
-.coachshell .msgs{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:0 -16px;padding:0 16px 10px}
-.coachshell .composer{position:static;margin:0 -16px;padding:8px 12px;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
-body.kb main{padding-bottom:6px}
-body.kb .composer{bottom:0}
+
+
 .coachwrap{display:flex;flex-direction:column;min-height:calc(100svh - var(--navh,64px) - 4px - env(safe-area-inset-top) - 22px)}
 .coachwrap #chat{flex:1}
 #chat .msg:last-child{margin-bottom:0}
@@ -239,15 +235,36 @@ body.kb .composer{bottom:0}
   .panel{padding:20px}
   .toast{left:calc(50% + 116px)}
   .timer{left:calc(232px + 24px);right:24px;bottom:24px;max-width:600px;margin:0 auto}
-  .coachshell{left:232px;max-width:none;padding:44px max(48px,calc((100vw - 232px - 900px)/2)) 24px}
-  .coachshell .msgs{margin:0;padding:0 0 10px}
-  .coachshell .composer{margin:0;padding:8px 0 0}
   .msg{max-width:72%}
-  .coachshell .composer>div{max-width:none}
   .fs{padding:24px max(24px,calc((100vw - 620px)/2)) 24px}
   .fs-media{min-height:38vh}
   .sheet{align-items:center;justify-content:center}
   .sheet>div{max-width:560px;width:100%;border-radius:22px}
+}
+
+/* ---- Coach: panel que se abre encima de todo ---- */
+#coachPanel{position:fixed;left:0;right:0;top:0;height:100%;z-index:60;background:var(--bg);display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s}
+#coachPanel.on{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+#coachBg{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s}
+body.cp-open{overflow:hidden}
+.cp-head{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 8px) 14px 10px;border-bottom:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+.cp-head .grab{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 3px);width:36px;height:4px;border-radius:2px;background:var(--line);transform:translateX(-50%)}
+.cp-head h2{margin:0;font-size:19px;font-weight:500}.cp-head .sub{font-size:12.5px;color:var(--mute)}
+.cp-x{width:44px;height:44px;flex:none;border-radius:50%;background:var(--tile);border:0;color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.cp-x svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cp-msgs{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 16px 6px}
+.cp-empty{padding:24px 4px 8px}.cp-empty p{color:var(--mute);margin:0 0 14px}
+.cp-sug{display:flex;flex-direction:column;gap:8px}.cp-sug button{text-align:left;background:var(--tile);border:0;color:var(--text);border-radius:14px;padding:13px 15px;font-size:15px;cursor:pointer}
+.cp-comp{padding:8px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid var(--line);background:var(--bg)}
+#coachPanel.kb .cp-comp{padding-bottom:8px}
+.cp-comp>div{display:flex;gap:8px;align-items:flex-end;max-width:760px;margin:0 auto}
+.cp-comp textarea{flex:1;border-radius:22px;padding:11px 16px;min-height:44px;max-height:140px;resize:none;line-height:1.35;font-size:16px}
+@media (min-width:900px){
+  #coachPanel{left:auto;width:min(480px,100vw);border-left:1px solid var(--line);transform:translateX(100%);box-shadow:-20px 0 60px rgba(0,0,0,.35)}
+  body.cp-open #coachBg{opacity:1;pointer-events:auto}
+  body.cp-open{overflow:auto}
+  .cp-head .grab{display:none}
+  #coachPanel .msg{max-width:86%}
 }
 </style>
 </head>
@@ -258,6 +275,12 @@ body.kb .composer{bottom:0}
 <div id="run" class="runov" style="display:none"><div id="runBody" style="text-align:center"></div><div class="row" style="margin-top:34px;width:100%;max-width:400px"><button class="btn sec" id="pauseBtn" onclick="pauseRun()">Pausa</button><button class="btn sec" onclick="skipRun()">Saltar</button></div><button class="btn sec" style="max-width:400px" onclick="endRun(false)">Terminar</button></div>
 <div id="sheet" class="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
 <nav class="tabs" id="nav"></nav>
+<div id="coachBg" onclick="closeCoach()"></div>
+<section id="coachPanel" aria-label="Coach" aria-hidden="true">
+  <div class="cp-head" id="cpHead"><div class="grab"></div><div class="grow"><h2>Coach</h2><div class="sub">Conoce todos tus datos</div></div><button class="cp-x" onclick="closeCoach()" aria-label="Cerrar coach"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
+  <div class="cp-msgs" id="chat"></div>
+  <div class="cp-comp"><div><textarea id="chatIn" rows="1" placeholder="Escribe un mensaje…" oninput="this.style.height='auto';this.style.height=Math.min(140,this.scrollHeight)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(pointer:fine)').matches){event.preventDefault();sendChat()}"></textarea><button class="send" id="chatBtn" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="Enviar"></button></div></div>
+</section>
 <script>
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
@@ -432,17 +455,30 @@ ${health}`;
 /* ---------- navegación ---------- */
 const ICONS={hoy:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',entrenar:'<path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>',comida:'<path d="M7 3v8a2 2 0 0 0 4 0V3M9 13v8M17 3c-2 0-3 3-3 7 0 2 1 3 3 3v8"/>',progreso:'<path d="M3 20h18M5 16l4-5 4 3 6-8"/>',coach:'<path d="M4 5h16v11H9l-5 4z"/>'};
 const TABS=[['hoy','Hoy'],['entrenar','Entrenar'],['comida','Comida'],['progreso','Progreso'],['coach','Coach']];
-function go(t){if(t!=='comida')comidaView='main';tab=t;render();window.scrollTo(0,0);if(t==='coach')chatBottom()}
-function chatBottom(){requestAnimationFrame(()=>{const m=$('#chat');if(m)m.scrollTop=m.scrollHeight})}
-function fitCoach(){const sh=$('#cshell');if(!sh)return;const vv=window.visualViewport,kb=document.body.classList.contains('kb'),navH=innerWidth>=900?28:kb?0:($('#nav').offsetHeight||0);
-  sh.style.height=(vv?vv.height:window.innerHeight)+'px';sh.style.transform='translateY('+(vv?vv.offsetTop:0)+'px)';sh.style.paddingBottom=navH+'px'}
-function kbOn(){document.body.classList.add('kb');fitCoach();setTimeout(()=>{fitCoach();chatBottom()},300)}
-function kbOff(){setTimeout(()=>{if(document.activeElement&&document.activeElement.id==='chatIn')return;document.body.classList.remove('kb');window.scrollTo(0,0);fitCoach()},120)}
-function chatLayout(){document.body.classList.toggle('coach',tab==='coach');if(tab!=='coach')document.body.classList.remove('kb');fitCoach();if(tab==='coach')chatBottom()}
-if(window.visualViewport){visualViewport.addEventListener('resize',fitCoach);visualViewport.addEventListener('scroll',fitCoach)}
+function go(t){if(t==='coach'){openCoach();return}closeCoach(true);if(t!=='comida')comidaView='main';tab=t;render();window.scrollTo(0,0)}
+function chatBottom(smooth){requestAnimationFrame(()=>{const m=$('#chat');if(m)m.scrollTo({top:m.scrollHeight,behavior:smooth?'smooth':'auto'})})}
+const coachOpen=()=>$('#coachPanel').classList.contains('on');
+const SUGS=['¿Qué me conviene cenar hoy?','¿Cómo voy esta semana?','¿Qué debería entrenar mañana?','Revisa mi proteína de los últimos días'];
+function renderMsgs(){const el=$('#chat');if(!el)return;
+  el.innerHTML=S.chat.length?S.chat.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${m.role==='user'?esc(m.content):md(m.content)}</div>`).join('')+(chatBusy?'<div class="msg a mute" id="typing"><span class="spin"></span>&nbsp; Pensando…</div>':'')
+  :`<div class="cp-empty"><p>Técnica, dieta, molestias, cómo organizar la semana… Tengo todo tu historial.</p><div class="cp-sug">${SUGS.map(q=>`<button onclick="askSug(this.textContent)">${q}</button>`).join('')}</div></div>`;
+  const b=$('#chatBtn');if(b){b.disabled=chatBusy;b.innerHTML=chatBusy?'<span class="spin"></span>':SEND}}
+function askSug(q){$('#chatIn').value=q;sendChat()}
+function fitCP(){const p=$('#coachPanel');if(!p)return;const vv=window.visualViewport;
+  if(vv&&innerWidth<900){p.style.height=vv.height+'px';p.style.top=vv.offsetTop+'px';p.classList.toggle('kb',vv.height<innerHeight-120)}else{p.style.height='';p.style.top='';p.classList.remove('kb')}}
+function openCoach(){const p=$('#coachPanel');if(p.classList.contains('on'))return;renderMsgs();fitCP();p.classList.add('on');p.setAttribute('aria-hidden','false');document.body.classList.add('cp-open');chatBottom();
+  if(matchMedia('(pointer:fine)').matches)setTimeout(()=>$('#chatIn').focus(),320);render()}
+function closeCoach(silent){const p=$('#coachPanel');if(!p||!p.classList.contains('on'))return;const i=$('#chatIn');if(i)i.blur();p.classList.remove('on');p.setAttribute('aria-hidden','true');document.body.classList.remove('cp-open');p.style.transform='';if(!silent)render()}
+if(window.visualViewport){visualViewport.addEventListener('resize',()=>{fitCP();if(coachOpen())chatBottom()});visualViewport.addEventListener('scroll',fitCP)}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&coachOpen())closeCoach()});
+/* deslizar la cabecera hacia abajo para minimizar */
+(()=>{let y0=null,dy=0;const head=()=>$('#cpHead'),panel=()=>$('#coachPanel');
+  document.addEventListener('touchstart',e=>{if(!coachOpen()||!e.target.closest('#cpHead')||e.target.closest('button'))return;y0=e.touches[0].clientY;dy=0;panel().style.transition='none'},{passive:true});
+  document.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);panel().style.transform=`translateY(${dy}px)`},{passive:true});
+  document.addEventListener('touchend',()=>{if(y0==null)return;const p=panel();p.style.transition='';y0=null;if(dy>90){closeCoach()}else p.style.transform=''})})();
 function render(){
-  $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join('');
-  const _r=({hoy:renderHoy,entrenar:renderEntrenar,comida:renderComida,progreso:renderProgreso,coach:renderCoach,ajustes:renderAjustes,datos:renderDatos}[tab])();$('#main').innerHTML=_r;chatLayout();
+  $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${(k==='coach'?coachOpen():tab===k&&!coachOpen())?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join('');
+  const _r=({hoy:renderHoy,entrenar:renderEntrenar,comida:renderComida,progreso:renderProgreso,ajustes:renderAjustes,datos:renderDatos}[tab]||renderHoy)();$('#main').innerHTML=_r;if(coachOpen())renderMsgs();
 }
 function hdr(kicker,title,right=''){return `<div class="top"><div><div class="kicker cap">${kicker}</div><h1>${title}</h1></div>${right}</div>`}
 
@@ -955,11 +991,6 @@ function applyTargets(){const t=checkin.targets;S.targets={kcal:+t.kcal,p:+t.p,c
 
 /* ---------- COACH ---------- */
 const SEND='<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
-function renderCoach(){
-  return '<div class="coachshell" id="cshell"><div>'+hdr('Pregunta lo que quieras','Coach',S.chat.length?`<button class="icon-btn" onclick="S.chat=[];save();render()" aria-label="Borrar conversación">↺</button>`:'')+`
-</div><div id="chat" class="msgs">${S.chat.length?S.chat.map(m=>`<div class="msg ${m.role==='user'?'u':'a'}">${m.role==='user'?esc(m.content):md(m.content)}</div>`).join(''):'<p class="mute">Técnica, dieta, molestias, cómo organizar la semana… Conozco todos tus datos.</p>'}</div>
-  <div class="composer"><div><textarea id="chatIn" rows="1" placeholder="Escribe un mensaje…" oninput="this.style.height='auto';this.style.height=Math.min(130,this.scrollHeight)+'px'" onfocus="kbOn()" onblur="kbOff()" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&innerWidth>=900){event.preventDefault();sendChat()}"></textarea><button class="send" id="chatBtn" onmousedown="event.preventDefault()" ontouchstart="" onclick="sendChat()" aria-label="Enviar">${SEND}</button></div></div></div>`;
-}
 function allData(){
   const R=Math.round,byD=(a,b)=>a.date<b.date?-1:1;
   const W=[...S.workouts].sort(byD).map(w=>{const ex=(w.exercises||[]).map(e=>`${e.name} ${(e.sets||[]).filter(x=>x.done!==false).map(x=>fmtSet(x,e)).join(', ')}`).join('; ');
@@ -971,9 +1002,10 @@ function allData(){
   const H=[...S.health].sort(byD).map(x=>'- '+x.date+': '+Object.entries(x).filter(([k,v])=>k!=='date'&&v!==''&&v!=null&&v!==0).map(([k,v])=>`${{steps:'pasos',restHR:'pulso reposo',hrv:'HRV ms',activeKcal:'kcal activas',weight:'peso'}[k]||k} ${v}`).join(', ')).join('\n')||'(sin datos)';
   return `TODOS LOS DATOS DE LA HOJA (historial completo):\n\nENTRENOS (${S.workouts.length}):\n${W}\n\nCOMIDAS (${S.meals.length}):\n${M}\n\nTOTALES POR DÍA: ${D}\n\nMEDIDAS:\n${MT}\n\nSALUD (Apple Watch):\n${H}`;
 }
+let chatBusy=false;
 async function sendChat(){
-  const v=$('#chatIn').value.trim();if(!v)return;
-  S.chat.push({role:'user',content:v});save();render();const b=$('#chatBtn');b.disabled=true;b.innerHTML='<span class="spin"></span>';$('#chat').insertAdjacentHTML('beforeend','<div class="msg a mute" id="typing"><span class="spin"></span>&nbsp; Pensando…</div>');chatBottom();
+  if(chatBusy)return;const inp=$('#chatIn'),v=inp.value.trim();if(!v)return;
+  inp.value='';inp.style.height='auto';chatBusy=true;S.chat.push({role:'user',content:v});save();renderMsgs();chatBottom(true);
   const msgs=S.chat.slice(-8).map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();
   const web=/busca|internet|web|precio|cuesta|actual|noticia|estudio|investigaci|últim|ultim|link|enlace/i.test(v);
   const sys=[{type:'text',text:SYS+'\nResponde breve y práctico (se lee en el móvil). Tienes acceso a TODO el historial del usuario (entrenos, comidas, medidas, salud): úsalo para responder con datos concretos.'+(web?' Si necesitas información actual, busca en internet.':'')+'\n\nRESUMEN ACTUAL:\n'+context(true)},{type:'text',text:allData(),cache_control:{type:'ephemeral'}}];
@@ -981,8 +1013,8 @@ async function sendChat(){
     let a;try{a=await claude({system:sys,max_tokens:900,messages:msgs,tools:web?[{type:'web_search_20250305',name:'web_search',max_uses:1}]:undefined})}
     catch(e){if(/tool|web_search/i.test(e.message))a=await claude({system:sys,max_tokens:900,messages:msgs});else throw e}
     S.chat.push({role:'assistant',content:a||'(sin respuesta)'});
-  }catch(e){S.chat.pop();toast(e.message,5000)}
-  S.chat=S.chat.slice(-40);save();render();
+  }catch(e){S.chat.pop();if(!inp.value)inp.value=v;toast(e.message,5000)}
+  chatBusy=false;S.chat=S.chat.slice(-40);save();renderMsgs();chatBottom(true);
 }
 
 /* ---------- SINCRONIZACIÓN: la hoja de Google es la base de datos ---------- */
@@ -1090,7 +1122,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivos diarios</span></div>
   ${[['kcal','Calorías','kcal'],['p','Proteína','g'],['c','Carbohidratos','g'],['f','Grasa','g']].map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="t_${k}" inputmode="numeric" value="${T[k]}"></div>`).join('')}
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.19 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.20 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1120,7 +1152,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.19';
+const APP_VERSION='3.20';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 render();
 exdbLoad();
