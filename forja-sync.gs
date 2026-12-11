@@ -104,6 +104,7 @@ function writeAll(d) {
   upsertHealth(d.health || []);
   if (d.activeAt != null) writeActive(d.active, d.activeAt);
   if (d.chatAt != null) writeActive(d.chat, d.chatAt, 'Chat');
+  if (d.templatesAt != null) writeActive(d.templates, d.templatesAt, 'Plantillas');
   const p = d.profile || {}, eq = p.equipment || {}, t = d.targets || {};
   const val = k => k.startsWith('eq.') ? eq[k.slice(3)] : k.startsWith('t.') ? t[k.slice(2)] : p[k];
   put('Perfil', PERFIL.map(([l, k]) => [l, v(val(k))]));
@@ -177,9 +178,9 @@ function readAll() {
   const pf = {}; read('Perfil').forEach(r => { pf[r['Campo']] = r['Valor']; });
   const profile = { equipment: {} }, targets = {};
   PERFIL.forEach(([l, k]) => { const x = pf[l]; if (x === undefined || x === '') return; if (k.startsWith('eq.')) profile.equipment[k.slice(3)] = String(x); else if (k.startsWith('t.')) targets[k.slice(2)] = num(x); else profile[k] = (k === 'age' || k === 'height') ? num(x) : String(x); });
-  const act = readActive(), chat = readActive('Chat');
+  const act = readActive(), chat = readActive('Chat'), tpl = readActive('Plantillas');
   const deleted = JSON.parse(PROPS.getProperty('DELETED') || '{"workouts":[],"meals":[]}');
-  return { deleted: deleted, workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt, chat: chat.active, chatAt: chat.activeAt };
+  return { deleted: deleted, workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt, chat: chat.active, chatAt: chat.activeAt, templates: tpl.active || [], templatesAt: tpl.activeAt };
 }
 
 /* ---------- entreno en curso (para seguirlo en otro dispositivo) ---------- */
