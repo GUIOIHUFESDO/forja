@@ -64,7 +64,7 @@ const H = {
 };
 const PERFIL = [['Edad', 'age'], ['Sexo', 'sex'], ['Altura cm', 'height'], ['Objetivo', 'goal'], ['Salud y limitaciones', 'health'], ['Nivel', 'level'],
   ['Material casa', 'eq.casa'], ['Material gym', 'eq.gym'], ['Material sin material', 'eq.nada'],
-  ['Objetivo kcal', 't.kcal'], ['Objetivo proteína g', 't.p'], ['Objetivo hidratos g', 't.c'], ['Objetivo grasa g', 't.f']];
+  ['Objetivo kcal', 't.kcal'], ['Objetivo proteína g', 't.p'], ['Objetivo hidratos g', 't.c'], ['Objetivo grasa g', 't.f'], ['Objetivo fuerza/semana', 't.wkS'], ['Objetivo carreras/semana', 't.wkR']];
 
 // Fusiona con lo que ya hay en la hoja: un dispositivo desactualizado nunca borra lo que otro guardó.
 function mergeData(d) {
