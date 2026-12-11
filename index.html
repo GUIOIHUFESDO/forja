@@ -448,7 +448,10 @@ async function claude({system=SYS,messages,max_tokens=3000,tools,model}){
   if(j.usage){const mk=today().slice(0,7);S.usage=S.usage||{};const u=S.usage[mk]=S.usage[mk]||{i:0,o:0,n:0};u.i+=(j.usage.input_tokens||0)+(j.usage.cache_read_input_tokens||0)*0.1+(j.usage.cache_creation_input_tokens||0)*1.25;u.o+=j.usage.output_tokens||0;u.n++;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
   if(!r.ok)throw new Error((j.error&&j.error.message)||('Error '+r.status));
   const txt=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
-  if(j.stop_reason==='max_tokens'&&!arguments[0]._retry&&max_tokens<6000)return claude({...arguments[0],max_tokens:max_tokens*2,_retry:true});
+  const a0=arguments[0],tries=a0._tries||0;
+  if(j.stop_reason==='max_tokens'&&tries<3&&max_tokens<8000)return claude({...a0,max_tokens:Math.min(8000,Math.max(1500,max_tokens*2)),_tries:tries+1});
+  if(!txt&&tries<2)return claude({...a0,max_tokens:Math.max(1500,max_tokens),_tries:tries+1});
+  if(!txt)throw new Error('Claude no ha devuelto texto ('+(j.stop_reason||'sin motivo')+'). Inténtalo otra vez.');
   return txt;
 }
 async function claudeJSON(o){try{return parseJSON(await claude(o))}catch(e){if(!/inesperada|JSON/i.test(e.message))throw e;
@@ -1061,7 +1064,7 @@ async function foodSuggest(){
   const b=$('#adviceBtn');b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Pensando</span>';
   try{
     const usual=quickDishes(12).map(d=>`${d.name} (${Math.round(d.kcal||0)} kcal, P${Math.round(d.p||0)})`).join('; ')||'(aún ninguno)',eaten=S.meals.filter(m=>m.date===today()).map(m=>m.name).join('; ')||'nada';
-    foodAdvice=await claude({max_tokens:450,messages:[{role:'user',content:`${context(false)}\n\nYA COMIDO HOY: ${eaten}\nMIS PLATOS HABITUALES A ESTA HORA (de más a menos probable): ${usual}\n\n¿Qué me conviene comer ahora? Prioriza mis platos habituales a esta hora. NO sugieras nada cuyo ingrediente principal ya haya comido hoy. Da 2-3 opciones concretas con cantidades y macros. Máximo 90 palabras, sin introducción.`}]});
+    foodAdvice=await claude({max_tokens:1200,messages:[{role:'user',content:`${context(false)}\n\nYA COMIDO HOY: ${eaten}\nMIS PLATOS HABITUALES A ESTA HORA (de más a menos probable): ${usual}\n\n¿Qué me conviene comer ahora? Prioriza mis platos habituales a esta hora. NO sugieras nada cuyo ingrediente principal ya haya comido hoy. Da 2-3 opciones concretas con cantidades y macros. Máximo 90 palabras, sin introducción.`}]});
     if(!foodAdvice)foodAdvice='No he recibido respuesta. Inténtalo otra vez.';
   }catch(e){foodAdvice='⚠️ No se pudo generar la sugerencia: '+(e&&e.message||e)}
   render()
@@ -1320,7 +1323,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.25 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.26 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1350,7 +1353,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.25';
+const APP_VERSION='3.26';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
