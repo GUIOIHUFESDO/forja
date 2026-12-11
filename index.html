@@ -370,7 +370,12 @@ const byDateDesc=(a,b)=>a.date<b.date?1:-1;
 const fmtNum=n=>Math.round(n).toLocaleString('es-ES');
 const fmtDec=v=>Number(v).toLocaleString('es-ES',{maximumFractionDigits:1});
 function num(v){if(v==null||v==='')return null;let t=String(v).trim();if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');const n=parseFloat(t.replace(',','.'));return isNaN(n)?null:Math.round(n*100)/100}
-function equipFor(loc){return (S.profile.equipment[loc]||loc)+(setup.extra?' Además hoy: '+setup.extra:'')}
+function equipFor(loc){return (S.profile.equipment[loc]||DEFAULT.profile.equipment[loc]||'solo peso corporal')+(setup.extra?' Además hoy: '+setup.extra:'')}
+const isGym=loc=>loc==='gym';
+function equipRule(loc){return isGym(loc)?'Puedes usar cualquier material del gimnasio.':`PROHIBIDO usar máquinas, poleas, barras olímpicas, discos, mancuernas, kettlebells, bancos u otro material que NO esté en esta lista: ${equipFor(loc)}. Solo peso corporal y ese material.`}
+function exLoc(){return (S.active&&S.active.location)||setup.loc||'casa'}
+function exEqOk(eq,loc){if(isGym(loc))return true;const t=dnormEq(equipFor(loc));if(eq==='body weight')return true;if(eq==='band'||eq==='resistance band')return /band|goma|el[aá]stic/.test(t);if(eq==='roller')return /roller|rodillo/.test(t);if(eq==='stability ball')return /fitball|pelota|balon/.test(t);if(eq==='kettlebell')return /kettlebell|pesa rusa/.test(t);if(eq==='dumbbell')return /mancuerna|dumbbell/.test(t);return false}
+const dnormEq=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function md(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')}
 const CW=()=>innerWidth>=900?780:340;
 let wideMode=innerWidth>=900;addEventListener('resize',()=>{const w=innerWidth>=900;if(w!==wideMode){wideMode=w;const typing=document.activeElement&&document.activeElement.matches('input,textarea');if(!typing)render()}});
@@ -407,24 +412,26 @@ let EXDB=null,exdbP=null,EXINS={};
 function parseCSV(t){const rows=[];let row=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}else if(c!=='\r')f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows}
 function exdbLoad(){
   if(EXDB)return Promise.resolve(EXDB);
-  try{const c=localStorage.getItem('workouts.exdb3');if(c){EXDB=JSON.parse(c);return Promise.resolve(EXDB)}}catch(e){}
+  try{const c=localStorage.getItem('workouts.exdb4');if(c){EXDB=JSON.parse(c);return Promise.resolve(EXDB)}}catch(e){}
   return exdbFetch();
 }
 function exdbFetch(){
-  if(!exdbP)exdbP=fetch(XBASE+'exercises.csv').then(r=>r.text()).then(t=>{const rows=parseCSV(t),h=rows[0],iId=h.indexOf('id'),iN=h.indexOf('name'),iT=h.indexOf('target'),ins=h.map((x,k)=>x.startsWith('instructions/')?k:-1).filter(k=>k>=0);
-    EXDB=rows.slice(1).filter(r=>r[iId]).map(r=>{EXINS[r[iId]]=ins.map(k=>r[k]).filter(Boolean);return {n:r[iN],id:r[iId],t:r[iT]}});
-    try{localStorage.setItem('workouts.exdb3',JSON.stringify(EXDB))}catch(e){}return EXDB}).catch(()=>null);
+  if(!exdbP)exdbP=fetch(XBASE+'exercises.csv').then(r=>r.text()).then(t=>{const rows=parseCSV(t),h=rows[0],iId=h.indexOf('id'),iN=h.indexOf('name'),iT=h.indexOf('target'),iE=h.indexOf('equipment'),ins=h.map((x,k)=>x.startsWith('instructions/')?k:-1).filter(k=>k>=0);
+    EXDB=rows.slice(1).filter(r=>r[iId]).map(r=>{EXINS[r[iId]]=ins.map(k=>r[k]).filter(Boolean);return {n:r[iN],id:r[iId],t:r[iT],e:r[iE]}});
+    try{localStorage.removeItem('workouts.exdb3');localStorage.setItem('workouts.exdb4',JSON.stringify(EXDB))}catch(e){}return EXDB}).catch(()=>null);
   return exdbP;
 }
 const normEn=s=>String(s||'').toLowerCase().replace(/pull[\s-]?ups?/g,'pullup').replace(/push[\s-]?ups?/g,'pushup').replace(/chin[\s-]?ups?/g,'chinup').replace(/sit[\s-]?ups?/g,'situp').replace(/[^a-z0-9 ]/g,' ').replace(/\b(the|with|a|on|of|to|version|and)\b/g,' ').replace(/s\b/g,'').replace(/\s+/g,' ').trim();
-function exMatch(q){
-  if(!EXDB||!q)return null;const nq=normEn(q);if(!nq)return null;const qt=new Set(nq.split(' '));let best=null,bs=0;
-  for(const x of EXDB){const t=normEn(x.n);if(t===nq)return x;const tt=t.split(' ');let inter=0;tt.forEach(w=>{if(qt.has(w))inter++});const sc=inter/Math.max(qt.size,tt.length);if(sc>bs){bs=sc;best=x}}
+function exMatch(q,loc){
+  if(!EXDB||!q)return null;const nq=normEn(q);if(!nq)return null;const qt=new Set(nq.split(' '));let best=null,bs=0;loc=loc||'gym';
+  for(const x of EXDB){if(!exEqOk(x.e||'',loc))continue;const t=normEn(x.n);let sc;if(t===nq)sc=2;else{const tt=t.split(' ');let inter=0;tt.forEach(w=>{if(qt.has(w))inter++});sc=inter/Math.max(qt.size,tt.length)}if(x.e==='body weight')sc+=.01;if(sc>bs){bs=sc;best=x}}
   return bs>=.5?best:null;
 }
 const libKey=n=>String(n).toLowerCase().trim();
 function lib(name){S.lib=S.lib||{};const k=libKey(name);return S.lib[k]=S.lib[k]||{}}
-function imgsFor(e){const L=lib(e.name);if(L.xid===undefined){if(!EXDB)return [];const m=exMatch(e.en)||exMatch(e.name);L.xid=m?m.id:null}return L.xid?[XBASE+'assets/'+L.xid+'.gif']:[]}
+function xidKey(loc){return isGym(loc)?'xg':'xh_'+(loc==='nada'?'n':'c')}
+function exXid(e,loc){const L=lib(e.name),k=xidKey(loc||exLoc());if(L[k]===undefined){if(!EXDB)return undefined;const m=exMatch(e.en,loc||exLoc())||exMatch(e.name,loc||exLoc());L[k]=m?m.id:null}return L[k]}
+function imgsFor(e,loc){const id=exXid(e,loc);return id?[XBASE+'assets/'+id+'.gif']:[]}
 
 /* ---------- Claude ---------- */
 const SYS=`Eres el entrenador personal, preparador de carrera y nutricionista del usuario, integrado en su app. Hablas español de España: cercano, claro y directo.
@@ -563,6 +570,7 @@ function workoutPrompt(){return `${context()}
 
 SESIÓN AHORA
 Lugar: ${locName(setup.loc)}. Material: ${equipFor(setup.loc)}
+${equipRule(setup.loc)}
 Tiempo: ${setup.min} min de trabajo. El usuario hace su propio calentamiento y vuelta a la calma: NO los incluyas.
 Tipo: ${setup.type}${setup.type==='Auto'?' (decide tú: fuerza, carrera, combinado o recuperación)':''}
 Notas: ${setup.notes||'ninguna'}
@@ -606,34 +614,36 @@ function renderSession(){
   <div class="field" style="margin-top:8px"><span>Notas</span><input value="${esc(w.notes||'')}" oninput="S.active.notes=this.value;saveSoon()" placeholder="—"></div>
   <button class="btn sec c" onclick="finish()">Terminar y guardar</button><button class="btn ghost" onclick="discard()">Descartar</button>`;
 }
-function howHtml(name){const h=lib(name);if(!h.steps||!h.steps.length)return '<span class="mute"><span class="spin"></span>&nbsp; Cargando…</span>';return `<ol class="steps">${h.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${h.tip?`<p class="mute">Clave: ${esc(h.tip)}</p>`:''}`}
+function howHtml(name){const h=lib(name);if(!howOk(h))return '<span class="mute"><span class="spin"></span>&nbsp; Cargando…</span>';return `<ol class="steps">${h.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>${h.tip?`<p class="mute">Clave: ${esc(h.tip)}</p>`:''}`}
 async function loadHow(e,elId,i){
-  const L=lib(e.name);if(L.steps&&L.steps.length)return;const el=()=>document.getElementById(elId);
-  const msgs=[{role:'user',content:`Explica cómo hacer el ejercicio «${e.name}»${e.load?' ('+e.load+')':''} en 3-4 pasos muy cortos (máx 12 palabras cada uno) y una clave técnica. Limitaciones de salud del usuario: ${S.profile.health||'ninguna'}. Responde SOLO con JSON: {"steps":["paso 1","paso 2","paso 3"],"tip":"clave"}`}];
+  const L=lib(e.name);if(howOk(L))return;const el=()=>document.getElementById(elId);
+  const msgs=[{role:'user',content:`Explica cómo hacer el ejercicio «${e.name}» tal y como está nombrado. ${howCtx(e)} Hazlo en 3-4 pasos muy cortos (máx 12 palabras cada uno) y una clave técnica. Limitaciones de salud del usuario: ${S.profile.health||'ninguna'}. Responde SOLO con JSON: {"steps":["paso 1","paso 2","paso 3"],"tip":"clave"}`}];
   let txt='';
   try{txt=await claude({model:S.settings.workModel,max_tokens:700,messages:msgs})}
   catch(err){try{txt=await claude({max_tokens:700,messages:msgs})}catch(err2){if(el())el().innerHTML=`<p class="mute small">No se pudo cargar: ${esc(err2.message)}</p><button class="btn sec c" onclick="openHow(${i})">Reintentar</button>`;return}}
   let r;try{r=parseJSON(txt)}catch(_){r={steps:txt.split('\n').map(x=>x.replace(/^[\s\d.)\-*•]+/,'').replace(/\*\*/g,'').trim()).filter(x=>x&&!/^[{}\[\]]/.test(x)).slice(0,5),tip:''}}
-  L.steps=(r.steps||[]).map(String);L.tip=r.tip||'';save(true);if(el())el().innerHTML=howHtml(e.name);
+  L.steps=(r.steps||[]).map(String);L.tip=r.tip||'';L.hv=HOWV;save(true);if(el())el().innerHTML=howHtml(e.name);
 }
-function howFallback(e){const L=lib(e.name),ins=L.xid&&EXINS[L.xid];return ins&&ins.length?`<ol class="steps">${ins.slice(0,5).map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="dim small">Instrucciones de la base de ejercicios (en inglés) mientras llega la traducción.</p>`:''}
+const HOWV=2,howOk=L=>L.steps&&L.steps.length&&L.hv===HOWV;
+function howCtx(e){const loc=exLoc();return `Se hace en ${locName(loc)} con este material: ${equipFor(loc)}${e.load?'; carga indicada: '+e.load:''}. ${isGym(loc)?'':'Es un ejercicio de peso corporal o con el material de casa: describe ESA versión, nunca con máquinas, poleas, barras de gimnasio ni mancuernas.'}`}
+function howFallback(e){const L=lib(e.name),xid=exXid(e),ins=xid&&EXINS[xid];return ins&&ins.length?`<ol class="steps">${ins.slice(0,5).map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="dim small">Instrucciones de la base de ejercicios (en inglés) mientras llega la traducción.</p>`:''}
 function openHow(i){const e=S.active.exercises[i],L=lib(e.name);
-  const p=$('#howPanel');p.innerHTML=`<div class="howbox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">Cómo hacerlo</div><h2 style="font-size:24px;margin:4px 0 6px">${esc(e.name)}</h2></div><button class="icon-btn" onclick="closeHow()">✕</button></div><div id="howS">${L.steps&&L.steps.length?howHtml(e.name):(howFallback(e)||howHtml(e.name))}</div><a class="btn sec" href="${yt(e.name)}" target="_blank" rel="noopener"><span>Ver vídeo</span>${ARROW}</a></div>`;
-  p.classList.add('on');if(!(L.steps&&L.steps.length)){if(L.xid&&!EXINS[L.xid])exdbFetch().then(()=>{const el=$('#howS');if(el&&!(L.steps&&L.steps.length)){const fb=howFallback(e);if(fb)el.innerHTML=fb}});loadHow(e,'howS',i)}}
+  const p=$('#howPanel');p.innerHTML=`<div class="howbox"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">Cómo hacerlo</div><h2 style="font-size:24px;margin:4px 0 6px">${esc(e.name)}</h2></div><button class="icon-btn" onclick="closeHow()">✕</button></div><div id="howS">${howOk(L)?howHtml(e.name):(howFallback(e)||howHtml(e.name))}</div><a class="btn sec" href="${yt(e.name)}" target="_blank" rel="noopener"><span>Ver vídeo</span>${ARROW}</a></div>`;
+  p.classList.add('on');if(!howOk(L)){if(exXid(e)&&!EXINS[exXid(e)])exdbFetch().then(()=>{const el=$('#howS');if(el&&!howOk(L)){const fb=howFallback(e);if(fb)el.innerHTML=fb}});loadHow(e,'howS',i)}}
 function closeHow(){$('#howPanel').classList.remove('on')}
-async function prefetchHow(){const w=S.active;if(!w)return;const need=w.exercises.filter(e=>!(lib(e.name).steps||[]).length);if(!need.length)return;
-  try{const txt=await claude({model:S.settings.workModel,max_tokens:1800,messages:[{role:'user',content:`Para cada ejercicio, explica cómo hacerlo en 3-4 pasos muy cortos (máx 12 palabras cada uno) y una clave técnica. Limitaciones de salud del usuario: ${S.profile.health||'ninguna'}.
+async function prefetchHow(){const w=S.active;if(!w)return;const need=w.exercises.filter(e=>!howOk(lib(e.name)));if(!need.length)return;
+  try{const txt=await claude({model:S.settings.workModel,max_tokens:1800,messages:[{role:'user',content:`Para cada ejercicio, explica cómo hacerlo tal y como está nombrado. ${howCtx({})} Hazlo en 3-4 pasos muy cortos (máx 12 palabras cada uno) y una clave técnica. Limitaciones de salud del usuario: ${S.profile.health||'ninguna'}.
 Ejercicios: ${need.map(e=>e.name).join(' | ')}
 Responde SOLO JSON: {"ejercicios":[{"name":"igual que arriba","steps":["..."],"tip":"..."}]}`}]});
-    const r=parseJSON(txt);(r.ejercicios||[]).forEach(x=>{const e=need.find(n=>libKey(n.name)===libKey(x.name))||need[(r.ejercicios||[]).indexOf(x)];if(e&&x.steps&&x.steps.length){const L=lib(e.name);L.steps=x.steps.map(String);L.tip=x.tip||''}});save(true)}catch(e){}}
+    const r=parseJSON(txt);(r.ejercicios||[]).forEach(x=>{const e=need.find(n=>libKey(n.name)===libKey(x.name))||need[(r.ejercicios||[]).indexOf(x)];if(e&&x.steps&&x.steps.length){const L=lib(e.name);L.steps=x.steps.map(String);L.tip=x.tip||'';L.hv=HOWV}});save(true)}catch(e){}}
 function openHowOld(i){const e=S.active.exercises[i];$('#sheetBody').innerHTML=`<div class="kicker">Cómo hacerlo</div><h2 style="font-size:24px;margin:4px 0 6px">${esc(e.name)}</h2><div id="howS">${howHtml(e.name)}</div><a class="btn sec" href="${yt(e.name)}" target="_blank" rel="noopener"><span>Ver vídeo</span>${ARROW}</a>`;$('#sheet').classList.add('on');loadHow(e,'howS',i)}
 function closeSheet(){$('#sheet').classList.remove('on')}
 async function swapEx(i){
   const w=S.active,e=w.exercises[i];toast('Buscando alternativa…');
   try{
     const r=await claudeJSON({model:S.settings.workModel,max_tokens:900,messages:[{role:'user',content:`SALUD / LIMITACIONES: ${S.profile.health||'ninguna'}. Última vez de este ejercicio: ${e.last||'—'}.
-Entreno ahora en ${locName(w.location)} (material: ${equipFor(w.location)}). Sustituye «${e.name}» (${(e.muscles||[]).join(', ')}) por otro ejercicio que trabaje lo mismo con ese material. Ejercicios de hoy: ${w.exercises.map(x=>x.name).join(', ')}. Notas: ${w.notes||setup.notes||'ninguna'}.
-Sé breve. Responde SOLO JSON: {"name":"","en":"nombre estándar en inglés","muscles":[""],"type":"reps|time","sets":3,"target":"8-10","rest":90,"load":"","goal":""}`}]});
+Entreno ahora en ${locName(w.location)}. Material disponible: ${equipFor(w.location)}. ${equipRule(w.location)} Sustituye «${e.name}» (${(e.muscles||[]).join(', ')}) por OTRO ejercicio distinto que trabaje lo mismo y sea posible SOLO con ese material. Ejercicios de hoy: ${w.exercises.map(x=>x.name).join(', ')}. Notas: ${w.notes||setup.notes||'ninguna'}.
+Sé breve. Responde SOLO JSON: {"name":"","en":"nombre en inglés estilo ExerciseDB de esa variante exacta (p. ej. inverted row, pike push-up, band pull apart)","muscles":[""],"type":"reps|time","sets":3,"target":"8-10","rest":90,"load":"","goal":""}`}]});
     await exdbLoad();const done=e.sets.filter(s=>s.done);
     w.exercises[i]=normEx(r);imgsFor(w.exercises[i]);
     if(done.length){w.exercises.splice(i,0,{...e,setsN:done.length,sets:done});w.fs.i=i+1}
@@ -1293,7 +1303,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.22 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.23 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1323,7 +1333,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.22';
+const APP_VERSION='3.23';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
