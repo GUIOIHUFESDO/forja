@@ -640,12 +640,22 @@ function renderEntrenar(){
   <div class="field"><span>Notas</span><input value="${esc(s.notes)}" oninput="setup.notes=this.value;saveSoon()" placeholder="ej. molestia hombro"></div>
   <button class="btn" id="genBtn" onclick="generate()"><span>Crear entreno</span>${ARROW}</button>`;
 }
-function workoutPrompt(){return `${context()}
+/* ritmo real: segundos por serie (incluye descansos y cambios) a partir de los últimos entrenos */
+function pace(){const ws=[...S.workouts].sort(byDateDesc).filter(w=>!w.run&&(w.exercises||[]).length&&+w.minutes>=5).map(w=>{const n=w.exercises.reduce((a,e)=>a+(e.sets||[]).filter(s=>s.done!==false).length,0);return n>=3?Math.max(60,Math.min(240,w.minutes*60/n)):null}).filter(Boolean).slice(0,6);
+  if(!ws.length)return null;let a=0,b=0;ws.forEach((v,i)=>{const k=Math.pow(.6,i);a+=v*k;b+=k});return {sec:Math.round(a/b),n:ws.length}}
+const runSec=r=>r?(r.intervals||[]).reduce((a,x)=>a+(+x.sec||0),0):0;
+function estMin(w){const p=pace();if(!p)return null;const sets=w.exercises.reduce((a,e)=>a+e.sets.length,0);return Math.round((sets*p.sec+runSec(w.run))/60)}
+function fitToTime(w){const p=pace();if(!p||!w.exercises.length)return;const target=(+w.minutes||45)*60-runSec(w.run);if(target<=0)return;
+  let sets=w.exercises.reduce((a,e)=>a+e.sets.length,0),f=target/(sets*p.sec);if(f>0.87&&f<1.15)return;
+  w.exercises=w.exercises.map(e=>{const n=Math.max(2,Math.min(6,Math.round(e.sets.length*f)));return n===e.sets.length?e:buildSets({...e,sets:n})});
+  sets=w.exercises.reduce((a,e)=>a+e.sets.length,0);w.fitNote=`Ajustado a tu ritmo real (~${Math.round(p.sec)} s por serie): ${sets} series`}
+function workoutPrompt(){const p=pace();return `${context()}
 
 SESIÓN AHORA
 Lugar: ${locName(setup.loc)}. Material: ${equipFor(setup.loc)}
 ${equipRule(setup.loc)}
 Tiempo: ${setup.min} min de trabajo. El usuario hace su propio calentamiento y vuelta a la calma: NO los incluyas.
+${p?`RITMO REAL MEDIDO en sus últimos ${p.n} entrenos: ~${p.sec} s por serie contando descansos y cambios. Para ${setup.min} min caben unas ${Math.round(setup.min*60/p.sec)} series en total (menos si hay carrera). Ajusta el número de series y ejercicios a esto: no te quedes corto.`:''}
 Tipo: ${setup.type}${setup.type==='Auto'?' (decide tú: fuerza, carrera, combinado o recuperación)':''}
 Notas: ${setup.notes||'ninguna'}
 
@@ -666,6 +676,7 @@ async function generate(){
     const p=await claudeJSON({model:S.settings.workModel,max_tokens:2500,messages:[{role:'user',content:workoutPrompt()}]});
     await exdbLoad();const lb=$('#lb');if(lb)lb.style.width='100%';await new Promise(r=>setTimeout(r,350));
     S.active={id:'w'+Date.now(),date:nowLocal(),location:setup.loc,minutes:setup.min,type:setup.type,startedAt:null,title:p.title||'Entreno',summary:p.why||'',exercises:(p.exercises||[]).map(normEx),run:normRun(p.run),fs:{i:0,phase:'set'}};
+    fitToTime(S.active);
     S.active.exercises.forEach(imgsFor);
     save();render();window.scrollTo(0,0);
     prefetchHow();
@@ -675,7 +686,8 @@ async function generate(){
 function thumbHtml(e){const im=imgsFor(e);return im.length?`<img class="thumb" src="${im[0]}" alt="" loading="lazy">`:`<div class="thumb"></div>`}
 function startWorkout(i){const w=S.active;if(!w)return;if(!w.startedAt){w.startedAt=Date.now();w.date=nowLocal();save()}requestWake();unlockAudio();if(w.exercises.length)fsOpen(i);else render()}
 function renderPreview(){const w=S.active,sets=w.exercises.reduce((a,e)=>a+e.sets.length,0);
-  return hdr(`${esc(locName(w.location))} · ${w.minutes} min · preparado`,esc(w.title))+`
+  const est=estMin(w);return hdr(`${esc(locName(w.location))} · ${w.minutes} min · preparado`,esc(w.title))+`
+  ${est?`<p class="small mute" style="margin-top:-8px">≈ ${est} min a tu ritmo real${w.fitNote?' · series ajustadas a tu ritmo':''}</p>`:''}
   ${w.summary?`<p class="mute" style="margin-top:-6px">${esc(w.summary)}</p>`:''}
   <button class="btn" onclick="startWorkout()"><span>Empezar entreno</span>${ARROW}</button>
   <p class="small mute" style="margin:10px 0 0">El tiempo empieza a contar cuando pulses Empezar.</p>
@@ -1454,7 +1466,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.31 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.32 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1484,7 +1496,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.31';
+const APP_VERSION='3.32';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
