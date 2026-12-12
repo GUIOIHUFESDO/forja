@@ -306,7 +306,7 @@ html[data-theme=light] .msov{background:rgba(0,0,0,.3)}
 .aitext p{margin:0 0 10px}.aitext ul{margin:0 0 10px;padding-left:18px}.aitext li{margin:3px 0}
 .wheel{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;margin:14px 0 6px;user-select:none;-webkit-user-select:none}
 .wcol{height:220px;width:96px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
-.wcol::-webkit-scrollbar{display:none}.wcol.dec{width:56px}.wcol .wpad{height:90px}
+.wcol::-webkit-scrollbar{display:none}.wcol{cursor:grab;outline:none}.wcol:focus-visible{box-shadow:0 0 0 2px var(--tile2);border-radius:12px}.wcol.dec{width:56px}.wcol .wpad{height:90px}
 .wcol .wi{height:40px;line-height:40px;text-align:center;font-size:28px;font-weight:500;font-variant-numeric:tabular-nums;scroll-snap-align:center;color:var(--text)}
 .wheel .wband{position:absolute;left:0;right:0;top:50%;height:42px;margin-top:-21px;border-radius:12px;background:var(--tile);z-index:-1}
 .wheel .wsep{font-size:28px;font-weight:500}.wheel .wu{font-size:17px;color:var(--mute);margin-left:6px;width:34px}
@@ -1238,7 +1238,14 @@ function openMetric(k){const [, l,u]=MET.find(m=>m[0]===k),last=[...S.metrics].r
   <div class="field"><span>Fecha</span><input type="date" value="${today()}" max="${today()}" onchange="mEd.date=this.value||today()"></div>
   <button class="btn" onclick="saveMetric()"><span>Guardar ${l.toLowerCase()}</span>${ARROW}</button>`;
   $('#sheet').classList.add('on');
-  requestAnimationFrame(()=>{const wi=$('#wInt'),wd=$('#wDec');wi.scrollTop=(Math.floor(v)-lo)*40;wd.scrollTop=Math.round((v-Math.floor(v))*10)%10*40})}
+  requestAnimationFrame(()=>{const wi=$('#wInt'),wd=$('#wDec');wi.scrollTop=(Math.floor(v)-lo)*40;wd.scrollTop=Math.round((v-Math.floor(v))*10)%10*40;[wi,wd].forEach(wheelify)})}
+function wheelify(col){const n=()=>col.querySelectorAll('.wi').length,go=i=>{i=Math.max(0,Math.min(n()-1,i));col.scrollTo({top:i*40,behavior:'smooth'})},cur=()=>Math.round(col.scrollTop/40);col.tabIndex=0;
+  let acc=0,lock=0;col.addEventListener('wheel',e=>{e.preventDefault();acc+=e.deltaY;const now=Date.now();if(Math.abs(acc)>=(e.deltaMode?1:25)&&now-lock>60){go(cur()+(acc>0?1:-1));acc=0;lock=now}},{passive:false});
+  let dy=null,st=0,moved=false;col.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')return;dy=e.clientY;st=col.scrollTop;moved=false;col.style.scrollSnapType='none';col.setPointerCapture(e.pointerId)});
+  col.addEventListener('pointermove',e=>{if(dy==null)return;const d=e.clientY-dy;if(Math.abs(d)>3)moved=true;col.scrollTop=st-d});
+  const up=e=>{if(dy==null)return;dy=null;col.style.scrollSnapType='';if(moved)go(cur());else{const it=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.classList&&x.classList.contains('wi'));if(it)go([...col.querySelectorAll('.wi')].indexOf(it))}};
+  col.addEventListener('pointerup',up);col.addEventListener('pointercancel',up);
+  col.addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();go(cur()+1)}else if(e.key==='ArrowUp'){e.preventDefault();go(cur()-1)}else if(e.key==='Enter'){e.preventDefault();saveMetric()}})}
 function saveMetric(){const k=mEd.k,lo=MRANGE[k][0],i=Math.round($('#wInt').scrollTop/40),dd=Math.round($('#wDec').scrollTop/40),v=Math.round((lo+i+Math.min(9,dd)/10)*10)/10,date=mEd.date;
   const ex=S.metrics.find(x=>x.date===date);ex?ex[k]=v:S.metrics.push({date,[k]:v});S.metrics.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();toast(MET.find(m=>m[0]===k)[1]+': '+fmtDec(v)+' '+MET.find(m=>m[0]===k)[2]);render()}
 function weekGrid(n=12){const ws=weekStart(today()),wk=[];for(let i=n-1;i>=0;i--){const k=dateAdd(ws,-7*i);wk.push({k,v:0})}S.workouts.forEach(w=>{const o=wk.find(x=>x.k===weekStart(w.date));if(o)o.v++});
@@ -1424,7 +1431,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.29 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.30 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1454,7 +1461,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.29';
+const APP_VERSION='3.30';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
