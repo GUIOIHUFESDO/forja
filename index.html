@@ -311,6 +311,8 @@ html[data-theme=light] .msov{background:rgba(0,0,0,.3)}
 .wheel .wband{position:absolute;left:0;right:0;top:50%;height:42px;margin-top:-21px;border-radius:12px;background:var(--tile);z-index:-1}
 .wheel .wsep{font-size:28px;font-weight:500}.wheel .wu{font-size:17px;color:var(--mute);margin-left:6px;width:34px}
 .wkgrid .gl{font-size:10.5px;fill:var(--mute)}
+.tmbox{text-align:center;padding:10px 0 4px}.tm-l{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}.tm-v{font-size:96px;font-weight:600;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
+.tm-bar{height:6px;border-radius:99px;background:var(--tile2);overflow:hidden;margin:10px 0 8px}.tm-bar b{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .15s linear}
 </style>
 </head>
 <body>
@@ -743,7 +745,7 @@ function fsOpen(i){if(S.active&&!S.active.startedAt){S.active.startedAt=Date.now
   stopRest();unlockAudio();requestWake();exdbLoad().then(()=>{w.exercises.forEach(imgsFor);fsRender()});
   $('#fs').classList.add('on');fsRender('fadein');clearInterval(fsTick);fsTick=setInterval(fsClock,1000);fsClock();
 }
-function fsClose(){$('#fs').classList.remove('on');clearInterval(fsTick);clearInterval(restIv);if(S.active&&S.active.fs.phase==='rest'){S.active.fs.phase='set'}save();render()}
+function fsClose(){$('#fs').classList.remove('on');clearInterval(fsTick);clearInterval(restIv);clearInterval(tmIv);tmIv=null;if(S.active&&S.active.fs.tm)S.active.fs.tm=null;if(S.active&&S.active.fs.phase==='rest'){S.active.fs.phase='set'}save();render()}
 function tProg(w){const el=w.startedAt?(Date.now()-w.startedAt)/1000:0,tot=(+w.minutes||45)*60;return {el,tot,f:Math.min(1,el/tot),over:el>tot}}
 function fsClock(){if(!S.active)return;const t=tProg(S.active);$('#fsTime').innerHTML=mmss(t.el)+`<small> / ${S.active.minutes||45}′</small>`;const b=$('#fsTBar');if(b){b.classList.toggle('over',t.over);b.firstChild.style.width=(t.f*100)+'%'}}
 function curSet(e){const j=e.sets.findIndex(s=>!s.done);return j<0?e.sets.length-1:j}
@@ -762,15 +764,36 @@ function fsRender(anim){
     <div class="fs-title"><div class="n">${i+1} / ${w.exercises.length}</div><div class="t">${esc(e.name)}</div></div>
     <button class="fs-ib" style="left:12px" onclick="openHow(${i})" aria-label="Cómo hacerlo">i</button><button class="fs-ib" style="right:12px" onclick="swapEx(${i})" aria-label="Cambiar ejercicio">⇄</button></div>
   <div class="dotsrow"><button onclick="fsGo(-1)" aria-label="Anterior">‹</button><div class="dots">${e.sets.map((x,k)=>`<i class="${x.done?'d':(k===j&&!allDone)?'c':''}"></i>`).join('')}</div><button onclick="fsGo(1)" aria-label="Siguiente">›</button></div>
-  <div class="stepper"><button class="st" onclick="fsStep(-1)">−</button><div class="st-v"><span id="fsReps">${esc(s.reps||0)}</span><small>${e.type==='time'?'seg':'reps'} · objetivo ${esc(e.target)}</small></div><button class="st" onclick="fsStep(1)">+</button></div>
+  ${e.type==='time'&&!allDone&&w.fs.tm?tmHtml(w.fs.tm):`<div class="stepper"><button class="st" onclick="fsStep(-1)">−</button><div class="st-v"><span id="fsReps">${esc(s.reps||0)}</span><small>${e.type==='time'?'seg':'reps'} · objetivo ${esc(e.target)}</small></div><button class="st" onclick="fsStep(1)">+</button></div>
   <input class="loadchip" value="${esc(s.load)}" placeholder="${esc(String(e.load||'').length<=14&&e.load?e.load:'+ carga')}" oninput="fsLoadSet(this.value)">
-  <button class="fs-done" onclick="fsDone()">${allDone?'Siguiente ejercicio':CHECK+' Hecho'}</button>`;
+  <button class="fs-done" onclick="fsDone()">${allDone?'Siguiente ejercicio':e.type==='time'?'▶&nbsp; Empezar '+(num(s.reps)||0)+' s':CHECK+' Hecho'}</button>${e.type==='time'&&!allDone?`<button class="linkbtn" style="display:block;margin:10px auto 0" onclick="tmMarkDone()">Ya lo he hecho, marcar como hecho</button>`:''}`}`;
+  if(w.fs.tm)tmTick();
 }
 function fsStep(d){const e=S.active.exercises[S.active.fs.i],s=e.sets[curSet(e)],step=e.type==='time'?5:1;s.reps=String(Math.max(0,(num(s.reps)||0)+d*step));const el=$('#fsReps');el.textContent=s.reps;el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop');click();saveSoon()}
 function fsLoadSet(v){const e=S.active.exercises[S.active.fs.i];e.sets[curSet(e)].load=v;saveSoon()}
-function fsGo(d){const w=S.active,n=w.exercises.length;const k=w.fs.i+d;if(k<0||k>=n)return;w.fs.i=k;w.fs.phase='set';clearInterval(restIv);save(true);fsRender(d>0?'l':'r')}
-function fsDone(){
+function fsGo(d){const w=S.active,n=w.exercises.length;const k=w.fs.i+d;if(k<0||k>=n)return;clearInterval(tmIv);tmIv=null;w.fs.tm=null;w.fs.i=k;w.fs.phase='set';clearInterval(restIv);save(true);fsRender(d>0?'l':'r')}
+/* cuenta atrás para ejercicios de tiempo */
+let tmIv=null,tmLast=-1;
+function tmHtml(t){return `<div class="tmbox"><div class="tm-l" id="tmL">${t.prepEnd&&Date.now()<t.prepEnd?'Prepárate':'Aguanta'}</div><div class="tm-v" id="tmV">0</div><div class="tm-bar"><b id="tmB"></b></div><small class="mute" id="tmS">objetivo ${t.total} s</small></div>
+  <div class="row" style="gap:10px;margin-top:14px"><button class="btn ghost grow" style="margin:0" onclick="tmPause()" id="tmP">${t.paused?'Seguir':'Pausa'}</button><button class="btn grow" style="margin:0" onclick="tmFinish()">Terminar</button></div>
+  <button class="linkbtn" style="display:block;margin:10px auto 0" onclick="tmCancel()">Cancelar</button>`}
+function tmStart(){const w=S.active,e=w.exercises[w.fs.i],s=e.sets[curSet(e)],tot=Math.max(1,num(s.reps)||firstNum(e.target)||30),now=Date.now();w.fs.tm={total:tot,prepEnd:now+3000,end:now+3000+tot*1000,paused:false,left:0};tmLast=-1;unlockAudio();requestWake();save(true);fsRender();clearInterval(tmIv);tmIv=setInterval(tmTick,150)}
+function tmLeft(t){return t.paused?t.left:Math.max(0,t.end-Date.now())}
+function tmTick(){const w=S.active;if(!w||!w.fs.tm){clearInterval(tmIv);return}const t=w.fs.tm,now=Date.now(),prep=!t.paused&&t.prepEnd&&now<t.prepEnd,left=prep?t.total*1000:tmLeft(t),v=$('#tmV');
+  if(!tmIv&&!t.paused){tmIv=setInterval(tmTick,150)}
+  if(prep){const p=Math.ceil((t.prepEnd-now)/1000);if(v)v.textContent=p;if($('#tmL'))$('#tmL').textContent='Prepárate';if(p!==tmLast){tmLast=p;beep(1,620,.15)}if($('#tmB'))$('#tmB').style.width='0%';return}
+  const sec=Math.ceil(left/1000);if(v)v.textContent=sec>=60?mmss(sec):sec;if($('#tmL'))$('#tmL').textContent=t.paused?'En pausa':'Aguanta';if($('#tmB'))$('#tmB').style.width=((1-left/(t.total*1000))*100)+'%';
+  if(t.prepEnd&&now>=t.prepEnd&&tmLast!=='go'){tmLast='go';t.prepEnd=0;beep(2,1300);save(true)}
+  if(!t.paused&&sec<=3&&sec>0&&tmLast!==sec){tmLast=sec;beep(1,880)}
+  if(!t.paused&&left<=0){clearInterval(tmIv);tmIv=null;tmComplete(t.total)}}
+function tmPause(){const t=S.active.fs.tm;if(!t)return;if(t.paused){t.end=Date.now()+t.left;t.paused=false}else{if(t.prepEnd&&Date.now()<t.prepEnd){t.prepEnd=0;t.left=t.total*1000}else t.left=tmLeft(t);t.paused=true}save(true);const b=$('#tmP');if(b)b.textContent=t.paused?'Seguir':'Pausa';tmTick()}
+function tmFinish(){const t=S.active.fs.tm;if(!t)return;const done=t.prepEnd&&Date.now()<t.prepEnd?0:Math.round((t.total*1000-tmLeft(t))/1000);clearInterval(tmIv);tmIv=null;tmComplete(Math.max(1,done))}
+function tmCancel(){clearInterval(tmIv);tmIv=null;S.active.fs.tm=null;save(true);fsRender()}
+function tmComplete(sec){const w=S.active,e=w.exercises[w.fs.i];e.sets[curSet(e)].reps=String(sec);w.fs.tm=null;fsDone(true)}
+function tmMarkDone(){const w=S.active;w.fs.tm=null;fsDone(true)}
+function fsDone(force){
   const w=S.active,i=w.fs.i,e=w.exercises[i];unlockAudio();
+  if(!force&&e.type==='time'&&!e.sets.every(x=>x.done)){if(!w.fs.tm)return tmStart();return tmFinish()}
   if(e.sets.every(x=>x.done)){const k=w.exercises.findIndex(x=>x.sets.some(s=>!s.done));if(k<0){w.fs.phase='done';chime(true);save();return fsRender('fadein')}w.fs.i=k;save();return fsRender('l')}
   const j=curSet(e);e.sets[j].done=true;if(e.sets[j].reps==='')e.sets[j].reps=firstNum(e.target);chime();flash();
   const nextIdx=e.sets.some(s=>!s.done)?i:w.exercises.findIndex(x=>x.sets.some(s=>!s.done));
@@ -1431,7 +1454,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.30 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.31 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1461,7 +1484,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.30';
+const APP_VERSION='3.31';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
