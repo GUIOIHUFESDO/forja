@@ -542,7 +542,7 @@ function renderHoy(){
   ${!S.settings.apiKey?`<div class="warnbox">Añade tu API key en <a href="#" onclick="go('ajustes');return false">Ajustes</a> para activar el coach.</div>`:''}
   ${!S.settings.syncUrl?`<div class="warnbox">Conecta tu hoja de Google en Ajustes para cargar tus datos.</div>`:''}
   <div class="tiles">
-    ${S.active?`<button class="tile green span2" onclick="go('entrenar');fsOpen()"><span class="l">Sesión en curso</span><span class="ic">${ARROW}</span><span class="v">${esc(S.active.title)}</span></button>`
+    ${S.active?`<button class="tile green span2" onclick="go('entrenar');if(S.active.startedAt)fsOpen()"><span class="l">${S.active.startedAt?'Sesión en curso':'Entreno preparado'}</span><span class="ic">${ARROW}</span><span class="v">${esc(S.active.title)}</span></button>`
     :`<button class="tile green span2" onclick="go('entrenar')"><span class="l">Sesión adaptada a tu tiempo y lugar</span><span class="ic">${ARROW}</span><span class="v">Entrenar</span></button>`}
     <button class="tile" onclick="go('comida')"><span class="l">${rem<0?'Por encima del<br>objetivo':'Calorías<br>restantes'}</span><span><span class="v">${fmtNum(Math.abs(rem))}<small>kcal</small></span><div class="bar"><i style="width:${Math.min(100,t.kcal/T.kcal*100)}%;background:${rem<0?'var(--warn)':'var(--green)'}"></i></div></span></button>
     <button class="tile" onclick="go('comida')"><span class="l">Proteína<br>de hoy</span><span><span class="v">${Math.round(t.p)}<small>/ ${T.p} g</small></span><div class="bar"><i style="width:${Math.min(100,t.p/T.p*100)}%;background:var(--blue)"></i></div></span></button>
@@ -594,16 +594,26 @@ async function generate(){
   try{
     const p=await claudeJSON({model:S.settings.workModel,max_tokens:2500,messages:[{role:'user',content:workoutPrompt()}]});
     await exdbLoad();const lb=$('#lb');if(lb)lb.style.width='100%';await new Promise(r=>setTimeout(r,350));
-    S.active={id:'w'+Date.now(),date:nowLocal(),location:setup.loc,minutes:setup.min,type:setup.type,startedAt:Date.now(),title:p.title||'Entreno',summary:p.why||'',exercises:(p.exercises||[]).map(normEx),run:normRun(p.run),fs:{i:0,phase:'set'}};
+    S.active={id:'w'+Date.now(),date:nowLocal(),location:setup.loc,minutes:setup.min,type:setup.type,startedAt:null,title:p.title||'Entreno',summary:p.why||'',exercises:(p.exercises||[]).map(normEx),run:normRun(p.run),fs:{i:0,phase:'set'}};
     S.active.exercises.forEach(imgsFor);
-    save();requestWake();render();window.scrollTo(0,0);
-    if(S.active.exercises.length)fsOpen();
+    save();render();window.scrollTo(0,0);
     prefetchHow();
   }catch(e){toast(e.message,5000);wrap.remove();b.style.display=''}
   finally{clearInterval(iv)}
 }
 function thumbHtml(e){const im=imgsFor(e);return im.length?`<img class="thumb" src="${im[0]}" alt="" loading="lazy">`:`<div class="thumb"></div>`}
+function startWorkout(i){const w=S.active;if(!w)return;if(!w.startedAt){w.startedAt=Date.now();w.date=nowLocal();save()}requestWake();unlockAudio();if(w.exercises.length)fsOpen(i);else render()}
+function renderPreview(){const w=S.active,sets=w.exercises.reduce((a,e)=>a+e.sets.length,0);
+  return hdr(`${esc(locName(w.location))} · ${w.minutes} min · preparado`,esc(w.title))+`
+  ${w.summary?`<p class="mute" style="margin-top:-6px">${esc(w.summary)}</p>`:''}
+  <button class="btn" onclick="startWorkout()"><span>Empezar entreno</span>${ARROW}</button>
+  <p class="small mute" style="margin:10px 0 0">El tiempo empieza a contar cuando pulses Empezar.</p>
+  ${w.run?runCard(w.run):''}
+  ${w.exercises.length?`<div class="sec"><span>Ejercicios</span><span>${w.exercises.length} · ${sets} series</span></div>`:''}
+  ${w.exercises.map((e,i)=>`<div class="exrow" style="cursor:default">${thumbHtml(e)}<div class="grow"><div style="font-weight:600;letter-spacing:-.02em">${esc(e.name)}</div><div class="small mute">${e.setsN} × ${esc(e.target)}${e.load?' · '+esc(e.load):''}${e.rest?' · descanso '+e.rest+'s':''}</div></div></div>`).join('')}
+  <button class="btn ghost" style="margin-top:16px" onclick="discard()">Descartar</button>`}
 function renderSession(){
+  if(!S.active.startedAt)return renderPreview();
   const w=S.active,el=Math.floor((Date.now()-w.startedAt)/60000),done=w.exercises.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0),tot=w.exercises.reduce((a,e)=>a+e.sets.length,0);
   return hdr(`${esc(locName(w.location))} · ${w.minutes} min · <span id="elapsed">${el}′</span>`,esc(w.title))+`
   ${(()=>{const t=tProg(w);return `<div class="tbar ${t.over?'over':''}" id="sTBar"><b style="width:${t.f*100}%"></b></div>`})()}
@@ -656,7 +666,7 @@ Sé breve. Responde SOLO JSON: {"name":"","en":"nombre en inglés estilo Exercis
 
 /* ---------- MODO ENTRENO (pantalla completa) ---------- */
 let fsTick=null,restIv=null,lastBeep=-1;
-function fsOpen(i){
+function fsOpen(i){if(S.active&&!S.active.startedAt){S.active.startedAt=Date.now();S.active.date=nowLocal();save()}
   const w=S.active;if(!w||!w.exercises.length)return;
   w.fs=w.fs||{i:0,phase:'set'};
   if(i!=null){w.fs.i=i;w.fs.phase='set'}
@@ -665,7 +675,7 @@ function fsOpen(i){
   $('#fs').classList.add('on');fsRender('fadein');clearInterval(fsTick);fsTick=setInterval(fsClock,1000);fsClock();
 }
 function fsClose(){$('#fs').classList.remove('on');clearInterval(fsTick);clearInterval(restIv);if(S.active&&S.active.fs.phase==='rest'){S.active.fs.phase='set'}save();render()}
-function tProg(w){const el=(Date.now()-w.startedAt)/1000,tot=(+w.minutes||45)*60;return {el,tot,f:Math.min(1,el/tot),over:el>tot}}
+function tProg(w){const el=w.startedAt?(Date.now()-w.startedAt)/1000:0,tot=(+w.minutes||45)*60;return {el,tot,f:Math.min(1,el/tot),over:el>tot}}
 function fsClock(){if(!S.active)return;const t=tProg(S.active);$('#fsTime').innerHTML=mmss(t.el)+`<small> / ${S.active.minutes||45}′</small>`;const b=$('#fsTBar');if(b){b.classList.toggle('over',t.over);b.firstChild.style.width=(t.f*100)+'%'}}
 function curSet(e){const j=e.sets.findIndex(s=>!s.done);return j<0?e.sets.length-1:j}
 function fsProg(){const w=S.active;$('#fsProg').innerHTML=w.exercises.map((e,k)=>`<i><b style="width:${e.sets.filter(s=>s.done).length/e.sets.length*100}%;${k===w.fs.i&&w.fs.phase!=='done'?'':'opacity:.85'}"></b></i>`).join('')}
@@ -786,7 +796,7 @@ function stopRest(){clearInterval(restInt);$('#timer').style.display='none'}
 let wl=null;
 async function requestWake(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request('screen')}catch(e){}}
 function releaseWake(){try{wl&&wl.release()}catch(e){}wl=null}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(S.active||RT))requestWake()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&((S.active&&S.active.startedAt)||RT))requestWake()});
 (function(){let x0=null,y0=null;const el=document.getElementById('fs');el.addEventListener('touchstart',e=>{const t=e.touches[0];x0=t.clientX;y0=t.clientY},{passive:true});el.addEventListener('touchend',e=>{if(x0==null||!S.active||S.active.fs.phase!=='set')return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5)fsGo(dx<0?1:-1)},{passive:true})})();
 
 /* ---------- carrera por intervalos ---------- */
@@ -797,7 +807,7 @@ function runCard(r){
   return `<div class="sec"><span>Carrera</span><span>${Math.round(tot/60)} min · ${runs.length} ${runs.length===1?'bloque':'bloques'}</span></div>
   <button class="tile blue span2" style="min-height:120px" onclick="openRun()"><span class="l">${esc(r.notes||'Intervalos andar / correr')}${/asma/i.test(S.profile.health)?' · lleva tu inhalador':''}</span><span class="ic">${ARROW}</span><span class="v">${r.done?'Repetir':'Iniciar intervalos'}</span></button>`;
 }
-function openRun(){const iv=S.active.run.intervals;unlockAudio();requestWake();RT={i:0,end:Date.now()+iv[0].sec*1000,paused:false,left:0};$('#run').style.display='flex';$('#pauseBtn').textContent='Pausa';beepKind(iv[0].kind);RT.int=setInterval(tickRun,250);tickRun()}
+function openRun(){if(!S.active.startedAt){S.active.startedAt=Date.now();S.active.date=nowLocal();save()}const iv=S.active.run.intervals;unlockAudio();requestWake();RT={i:0,end:Date.now()+iv[0].sec*1000,paused:false,left:0};$('#run').style.display='flex';$('#pauseBtn').textContent='Pausa';beepKind(iv[0].kind);RT.int=setInterval(tickRun,250);tickRun()}
 function tickRun(){
   if(!RT||RT.paused)return;const iv=S.active.run.intervals;let l=Math.ceil((RT.end-Date.now())/1000);
   if(l<=0){RT.i++;if(RT.i>=iv.length)return endRun(true);RT.end=Date.now()+iv[RT.i].sec*1000;beepKind(iv[RT.i].kind);l=iv[RT.i].sec}
@@ -1323,7 +1333,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.26 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.27 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1353,13 +1363,13 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.26';
+const APP_VERSION='3.27';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
 checkUpdate().then(async up=>{if(up)return;await fixToken();pullSync()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
-setInterval(()=>{const el=document.getElementById('elapsed');if(el&&S.active)el.textContent=Math.floor((Date.now()-S.active.startedAt)/60000)+'′';const b=document.getElementById('sTBar');if(b&&S.active){const t=tProg(S.active);b.classList.toggle('over',t.over);b.firstChild.style.width=(t.f*100)+'%'}},15000);
+setInterval(()=>{const el=document.getElementById('elapsed');if(el&&S.active&&S.active.startedAt)el.textContent=Math.floor((Date.now()-S.active.startedAt)/60000)+'′';const b=document.getElementById('sTBar');if(b&&S.active){const t=tProg(S.active);b.classList.toggle('over',t.over);b.firstChild.style.width=(t.f*100)+'%'}},15000);
 </script>
 </body>
 </html>
