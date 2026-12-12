@@ -298,6 +298,12 @@ html[data-theme=light] .msov{background:rgba(0,0,0,.3)}
 .sync-st i{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}.sync-st.pend i,.sync-st.busy i{background:var(--warn)}.sync-st.busy i{animation:pulse 1s infinite}.sync-st.err i,.sync-st.off i{background:var(--red)}
 @keyframes pulse{50%{opacity:.3}}
 .wk{display:flex;align-items:center;gap:12px;margin:6px 0}.wk .lbl{width:74px;font-size:14px}.wk .pips{display:flex;gap:5px;flex:1}.wk .pips i{flex:1;max-width:40px;height:8px;border-radius:99px;background:var(--tile2)}.wk .pips i.on{background:var(--green)}.wk .pips.r i.on{background:var(--blue)}.wk .n{font-size:14px;font-variant-numeric:tabular-nums}
+.skd{display:flex;gap:6px;margin:4px 0 12px}.skd button{flex:1;min-width:0;border:0;border-radius:12px;background:var(--tile);color:var(--text);padding:7px 0 6px;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}
+.skd button small{font-size:11px;color:var(--mute)}.skd button b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}.skd button.sel{box-shadow:inset 0 0 0 2px var(--text)}.skd button.hit b{color:var(--warn)}.skd button.zero b{color:var(--green)}
+.skn{display:flex;gap:6px}.skn button{flex:1;border:0;border-radius:12px;background:var(--tile);color:var(--text);height:44px;font:inherit;font-size:17px;font-weight:600}.skn button.on{background:var(--text);color:var(--bg)}
+.chips.sk{margin-top:10px}.chips.sk .chip{padding:7px 11px;font-size:13.5px}
+.skf{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.skf:last-child{border-bottom:0}.skf .bars{flex:1;display:flex;flex-direction:column;gap:3px}.skf .bars i{display:block;height:6px;border-radius:99px}
+.aitext p{margin:0 0 10px}.aitext ul{margin:0 0 10px;padding-left:18px}.aitext li{margin:3px 0}
 </style>
 </head>
 <body>
@@ -536,6 +542,54 @@ function weekCard(){const g=weekGoal(),pips=(n,t,c)=>`<div class="pips ${c}">${A
   <div class="wk"><span class="lbl">Fuerza</span>${pips(g.str,g.wkS,'')}<span class="n">${g.str}/${g.wkS}</span></div>
   ${g.wkR||g.run?`<div class="wk"><span class="lbl">Carrera</span>${pips(g.run,g.wkR,'r')}<span class="n">${g.run}/${g.wkR}</span></div>`:''}
   <div class="small mute" style="margin-top:10px">Series por músculo (7 días, óptimo 10–20): ${g.ok} en zona${g.low.length?` · <span style="color:var(--warn)">faltan</span> ${g.low.slice(0,4).map(m=>m.label+' '+fmtDec(m.value)).join(', ')}`:''}${g.hi.length?` · <span style="color:var(--red)">de más</span> ${g.hi.map(m=>m.label+' '+fmtDec(m.value)).join(', ')}`:''}</div></div>`}
+/* ---------- piel ---------- */
+let skinSel=null;
+const SKZ=['Frente','Mejillas','Barbilla','Mandíbula','Nariz','Cuello','Espalda','Pecho'],SKF=['Poco sueño','Estrés','Afeitado','Mucho sudor'];
+const skinOf=d=>(S.skin||[]).find(x=>x.date===d);
+function skinSet(d,patch){S.skin=S.skin||[];let e=skinOf(d);if(!e){e={date:d,n:0,type:'',pain:false,zones:[],factors:[],note:''};S.skin.push(e);S.skin.sort((a,b)=>a.date<b.date?-1:1)}Object.assign(e,patch);e.at=Date.now();save();render()}
+function skinTog(d,k,v){const e=skinOf(d);if(!e)return;const a=new Set(e[k]||[]);a.has(v)?a.delete(v):a.add(v);skinSet(d,{[k]:[...a]})}
+function skinCard(){const d=skinSel||today(),e=skinOf(d),days=Array.from({length:7},(_,i)=>dateAdd(today(),i-6)),WD=['D','L','M','X','J','V','S'];
+  return `<div class="sec"><span>Piel · granos nuevos</span><button class="linkbtn" onclick="go('progreso');setTimeout(()=>{const p=document.getElementById('skinPanel');if(p)p.scrollIntoView({block:'start'})},80)">Análisis</button></div>
+  <div class="panel"><div class="skd">${days.map(x=>{const s=skinOf(x);return `<button class="${x===d?'sel':''} ${s?(s.n>0?'hit':'zero'):''}" onclick="skinSel='${x}';render()"><small>${x===today()?'hoy':WD[new Date(x+'T12:00').getDay()]}</small><b>${s?s.n:'·'}</b></button>`}).join('')}</div>
+  <div class="small mute" style="margin-bottom:8px">${d===today()?'¿Cuántos granos nuevos te han salido hoy?':'¿Cuántos nuevos el '+fmtDate(d)+'?'}${e?'':' · sin registrar'}</div>
+  <div class="skn">${[0,1,2,3,4,5].map(n=>`<button class="${e&&(n===5?e.n>=5:e.n===n)?'on':''}" onclick="skinSet('${d}',{n:${n}})">${n===5?'5+':n}</button>`).join('')}</div>
+  ${e&&e.n>0?`<div class="chips sk">${[['internos','Internos'],['superficiales','Superficiales'],['ambos','Ambos']].map(([k,l])=>`<button class="chip ${e.type===k?'on':''}" onclick="skinSet('${d}',{type:'${k}'})">${l}</button>`).join('')}<button class="chip ${e.pain?'on':''}" onclick="skinSet('${d}',{pain:${!e.pain}})">Duelen</button></div>
+  <div class="chips sk">${SKZ.map(z=>`<button class="chip ${(e.zones||[]).includes(z)?'on':''}" onclick="skinTog('${d}','zones','${z}')">${z}</button>`).join('')}</div>`:''}
+  ${e?`<div class="chips sk">${SKF.map(z=>`<button class="chip ${(e.factors||[]).includes(z)?'on':''}" onclick="skinTog('${d}','factors','${z}')">${z}</button>`).join('')}</div>`:''}
+  </div>`}
+/* análisis: comida de los 1-3 días anteriores frente a granos nuevos */
+const SKCAT=[['Lácteos','leche|yogur|queso|kefir|nata|helado|cuajada|natillas|batido|whey|lacteo|mantequilla'],['Batido de proteína','batido|whey|proteina en polvo'],['Azúcar y dulces','azucar|dulce|galleta|bollo|bolleria|chocolate|helado|tarta|donut|croissant|magdalena|mermelada|miel|caramelo|natillas|flan|refresco|\\bcola\\b|zumo|barrita|cereales|nutella|cacao'],['Chocolate','chocolate|cacao|nutella'],['Zumos y refrescos','zumo|refresco|\\bcola\\b|fanta|bebida azucarada'],['Harinas refinadas','\\bpan\\b|barra|pizza|pasta|macarron|espagueti|bocadillo|tostada|galleta|croissant|fajita|wrap|noodle|bee hoon|fideo'],['Fritos y comida rápida','frit|pizza|hamburguesa|kebab|nugget|rebozad|empanad|croqueta|churro|albondiga'],['Alcohol','cerveza|vino|alcohol|\\bgin\\b|\\bron\\b|vodka|whisky|sidra|copa'],['Huevos','huevo|tortilla'],['Frutos secos','nuez|nueces|almendra|cacahuete|anacardo|frutos secos|pistacho'],['Picante','picante|curry|chile|guindilla|jalape']].map(([l,r])=>[l,new RegExp(r)]);
+function mealTxt(d){return S.meals.filter(m=>m.date===d).map(m=>dnorm([m.name,...(m.items||[]).map(i=>i.name)].join(' '))).join(' | ')}
+function skinStats(){const sk=(S.skin||[]).filter(x=>x.n!=null),logged=new Set(S.meals.map(m=>m.date));
+  const usable=sk.filter(x=>[1,2,3].filter(k=>logged.has(dateAdd(x.date,-k))).length>=2);
+  const items={};S.meals.forEach(m=>(m.items&&m.items.length?m.items.map(i=>i.name):[m.name]).forEach(n=>{const k=dnorm(n).replace(/\d+\s*g?/g,'').trim();if(k.length<3)return;(items[k]=items[k]||{n,days:new Set()}).days.add(m.date)}));
+  const freq=Object.entries(items).filter(([k,v])=>v.days.size>=4).sort((a,b)=>b[1].days.size-a[1].days.size).slice(0,15);
+  const facs=[...SKCAT.map(([l,re])=>({l,test:d=>re.test(mealTxt(d))})),...freq.map(([k,v])=>({l:v.n,test:d=>v.days.has(d)})),
+    {l:'Entreno el día antes',test:(d,day)=>S.workouts.some(w=>String(w.date).slice(0,10)===dateAdd(day,-1)),life:true},
+    ...SKF.map(f=>({l:f,test:(d,day)=>[day,dateAdd(day,-1)].some(x=>((skinOf(x)||{}).factors||[]).includes(f)),life:true}))];
+  const res=facs.map(f=>{let e=[],o=[];usable.forEach(x=>{const hit=f.life?f.test(null,x.date):[1,2,3].some(k=>f.test(dateAdd(x.date,-k)));(hit?e:o).push(x.n)});const av=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;return {l:f.l,ne:e.length,no:o.length,ae:av(e),ao:av(o),r:(av(e)+.3)/(av(o)+.3)}}).filter(r=>r.ne>=3&&r.no>=3).sort((a,b)=>b.r-a.r);
+  return {days:sk.length,usable:usable.length,total:sk.reduce((s,x)=>s+(+x.n||0),0),res}}
+function mdBlock(t){const L=String(t||'').split('\n');let h='',ul=false;L.forEach(l=>{const m=l.match(/^\s*[-*•]\s+(.*)/);if(m){if(!ul){h+='<ul>';ul=true}h+='<li>'+md(m[1])+'</li>'}else{if(ul){h+='</ul>';ul=false}if(l.trim())h+='<p>'+md(l.replace(/^#+\s*/,''))+'</p>'}});if(ul)h+='</ul>';return h}
+function skinPanel(){if(!(S.skin||[]).length)return '';const st=skinStats(),last=Array.from({length:30},(_,i)=>dateAdd(today(),i-29)),mx=Math.max(1,...st.res.map(r=>Math.max(r.ae,r.ao)));
+  return `<div class="panel" id="skinPanel"><h2>Piel y comida</h2>
+  ${barChart(last.map(d=>{const e=skinOf(d);return {label:d.slice(8)==='01'||d===last[0]?fmtDate(d):(+d.slice(8))%5===0?String(+d.slice(8)):'',tip:fmtDate(d)+(e?'':' · sin registrar'),value:e?e.n:0}}),{color:C.warn,unit:''})}
+  <p class="small mute">${st.days} días registrados · ${st.total} granos nuevos · ${st.usable} días con comidas apuntadas los días previos.${st.usable<21?` Hacen falta unas 3 semanas (${st.usable}/21) para que el análisis sea fiable.`:''}</p>
+  ${st.res.length?`<div class="sec" style="margin-top:4px"><span>Granos nuevos tras…</span><span>media por día</span></div>${st.res.slice(0,6).map(r=>`<div class="skf"><div style="width:42%" class="small">${esc(r.l)}<div class="mute" style="font-size:11.5px">${r.r>=1.5?'<span style="color:var(--warn)">posible relación</span> · ':''}${r.ne} días sí / ${r.no} no</div></div><div class="bars"><i style="width:${r.ae/mx*100}%;background:var(--warn);min-width:3px"></i><i style="width:${r.ao/mx*100}%;background:var(--tile2);min-width:3px"></i></div><span class="small" style="width:66px;text-align:right">${fmtDec(Math.round(r.ae*10)/10)} vs ${fmtDec(Math.round(r.ao*10)/10)}</span></div>`).join('')}<p class="small mute" style="margin-top:8px">Naranja: días después de tomarlo (1–3 días antes). Gris: sin tomarlo. Es correlación, no prueba de causa.</p>`:'<p class="small mute">Cuando tengas más días registrados verás aquí qué alimentos van seguidos de más granos.</p>'}
+  ${S.skinAI?`<div class="aitext" style="margin-top:12px">${mdBlock(S.skinAI.text)}<p class="small mute">Análisis del ${fmtDate(S.skinAI.date)}</p></div>`:''}
+  <button class="btn ghost" id="skinAiBtn" onclick="skinAnalyze()"><span>${S.skinAI?'Volver a analizar con Claude':'Analizar con Claude'}</span>${ARROW}</button></div>`}
+async function skinAnalyze(){const b=$('#skinAiBtn');if(b){b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Analizando</span>'}
+  const sk=S.skin||[],first=sk.length?dateAdd(sk[0].date,-4):today(),rows=[];
+  for(let d=first;d<=today();d=dateAdd(d,1)){const e=skinOf(d),ms=S.meals.filter(m=>m.date===d).map(m=>`${m.time||''} ${m.name}${m.items&&m.items.length>1?' ('+m.items.map(i=>i.name).join(', ')+')':''}`).join('; '),wo=S.workouts.some(w=>String(w.date).slice(0,10)===d);
+    rows.push(`${d} | granos nuevos: ${e?e.n+(e.type?' '+e.type:'')+(e.pain?', duelen':'')+((e.zones||[]).length?', '+e.zones.join('/'):''):'sin registrar'}${e&&(e.factors||[]).length?' | factores: '+e.factors.join(', '):''}${wo?' | entrenó':''} | comió: ${ms||'sin registrar'}`)}
+  const st=skinStats();
+  try{const t=await claude({max_tokens:1500,messages:[{role:'user',content:`Quiero saber si lo que como tiene relación con mis brotes de granos (acné) en la cara. Registro diario:
+${rows.join('\n')}
+
+Correlaciones calculadas por la app (media de granos nuevos los días después de tomarlo 1-3 días antes vs sin tomarlo): ${st.res.slice(0,10).map(r=>`${r.l}: ${r.ae.toFixed(1)} vs ${r.ao.toFixed(1)} (${r.ne}/${r.no} días)`).join('; ')||'aún insuficientes'}
+
+Analiza en español, breve (máx 180 palabras): 1) qué alimentos o factores podrían estar relacionados, con nivel de confianza según los días que hay; 2) qué NO parece influir; 3) un experimento concreto: quitar UN solo alimento sospechoso 3 semanas y qué observar. Ten en cuenta la evidencia conocida (lácteos y whey, carga glucémica alta) sin darla por hecha en mi caso. Si hay pocos datos, dilo claramente y di cuántos días más hacen falta. Menciona en una línea que si los granos internos dolorosos son frecuentes conviene verlo con un dermatólogo. Usa viñetas con «- ».`}]});
+    S.skinAI={date:today(),text:t};save()}
+  catch(e){toast(e.message,5000)}render()}
 function renderHoy(){
   const t=dayTotals(today()),T=S.targets,h=S.health[S.health.length-1],lg=lastByGroup(),rem=Math.round(T.kcal-t.kcal),lastW=[...S.workouts].sort(byDateDesc)[0];
   return hdr(fmtDateLong(new Date()),'Hoy',`<button class="icon-btn" onclick="go('ajustes')" aria-label="Ajustes">${GEAR}</button>`)+`
@@ -550,6 +604,7 @@ function renderHoy(){
     ${(()=>{const ws=S.metrics.filter(m=>m.weight!=null);const lw=ws[ws.length-1];return `<button class="tile" onclick="go('progreso')"><span class="l">Peso<br>${lw?fmtDate(lw.date):''}</span><span class="v">${lw?fmtDec(lw.weight)+'<small>kg</small>':'—'}</span></button>`})()}
   </div>
   ${weekCard()}
+  ${skinCard()}
   <div class="sec"><span>Recuperación muscular</span><span>días</span></div>
   <div class="tiles">${GROUPS.map(g=>{const n=lg[g]?daysAgo(lg[g]):null,col=n==null?'var(--dim)':n<2?'var(--red)':n<3?'var(--warn)':'var(--green)';return `<div class="mg"><span>${g}</span><span><i class="dot" style="background:${col}"></i>${n==null?'—':n===0?'hoy':n}</span></div>`}).join('')}</div>`;
 }
@@ -1137,6 +1192,7 @@ function renderProgreso(){
   return hdr('Tu evolución','Progreso',`<button class="linkbtn" onclick="openDb('progreso')">Base de datos</button>`)+`
   ${rangeChips()}
   ${milestonesHtml()}
+  ${skinPanel()}
   <div class="panel"><h2>Todas las medidas</h2><div class="small mute">Peso y medidas juntos · cambio en % desde el primer registro de cada uno</div>${multiChart()}</div>
   <div class="sec"><span>Por separado</span></div>
   <div class="chips sm">${MET.map(([k,l])=>`<button class="chip ${metricSel===k?'on':''}" onclick="metricSel='${k}';render()">${l}</button>`).join('')}</div>
@@ -1197,7 +1253,8 @@ function allData(){
   const D=Object.keys(days).sort().map(d=>`${d}: ${R(days[d].k)} kcal, P${R(days[d].p)}`).join(' | ')||'(sin datos)';
   const MT=[...S.metrics].sort(byD).map(m=>'- '+m.date+': '+Object.entries(m).filter(([k,v])=>k!=='date'&&v!==''&&v!=null).map(([k,v])=>`${{weight:'peso',waist:'cintura',chest:'pecho',arm:'brazo',thigh:'muslo'}[k]||k} ${v}`).join(', ')).join('\n')||'(sin datos)';
   const H=[...S.health].sort(byD).map(x=>'- '+x.date+': '+Object.entries(x).filter(([k,v])=>k!=='date'&&v!==''&&v!=null&&v!==0).map(([k,v])=>`${{steps:'pasos',restHR:'pulso reposo',hrv:'HRV ms',activeKcal:'kcal activas',weight:'peso'}[k]||k} ${v}`).join(', ')).join('\n')||'(sin datos)';
-  return `TODOS LOS DATOS DE LA HOJA (historial completo):\n\nENTRENOS (${S.workouts.length}):\n${W}\n\nCOMIDAS (${S.meals.length}):\n${M}\n\nTOTALES POR DÍA: ${D}\n\nMEDIDAS:\n${MT}\n\nSALUD (Apple Watch):\n${H}`;
+  const SK=(S.skin||[]).map(x=>`- ${x.date}: ${x.n} granos nuevos${x.type?' '+x.type:''}${x.pain?', duelen':''}${(x.zones||[]).length?', '+x.zones.join('/'):''}${(x.factors||[]).length?' | '+x.factors.join(', '):''}`).join('\n')||'(sin datos)';
+  return `TODOS LOS DATOS DE LA HOJA (historial completo):\n\nENTRENOS (${S.workouts.length}):\n${W}\n\nCOMIDAS (${S.meals.length}):\n${M}\n\nTOTALES POR DÍA: ${D}\n\nMEDIDAS:\n${MT}\n\nSALUD (Apple Watch):\n${H}\n\nPIEL (granos nuevos por día):\n${SK}`;
 }
 let chatBusy=false;
 async function sendChat(){
@@ -1225,7 +1282,7 @@ async function syncTap(){if(!S.settings.syncUrl)return go('ajustes');if(S.settin
 window.addEventListener('online',()=>{if(S.settings.dirty)syncNow(true)});
 function chatTail(){const out=[];let n=0;for(const m of (S.chat||[]).slice(-40).reverse()){n+=(m.content||'').length+40;if(n>45000)break;out.unshift({role:m.role,content:m.content})}return out}
 function markDel(k,id){S.deleted=S.deleted||{workouts:[],meals:[]};(S.deleted[k]=S.deleted[k]||[]).push(id);S.deleted[k]=S.deleted[k].slice(-500)}
-function exportable(){return {deleted:S.deleted||{workouts:[],meals:[]},workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets,active:S.active||null,activeAt:S.activeAt||0,chat:chatTail(),chatAt:S.chatAt||0,templates:S.templates||[],templatesAt:S.templatesAt||0}}
+function exportable(){return {deleted:S.deleted||{workouts:[],meals:[]},workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets,active:S.active||null,activeAt:S.activeAt||0,chat:chatTail(),chatAt:S.chatAt||0,templates:S.templates||[],templatesAt:S.templatesAt||0,skin:S.skin||[]}}
 function syncErr(e){return /secreto/i.test(e.message)?'El script no acepta este dispositivo. Vuelve a pegar el enlace del script en Ajustes → Conexiones y pulsa Conectar.':'No se pudo conectar con la hoja: '+e.message}
 function ensureToken(){if(!S.settings.syncToken){const a=new Uint8Array(18);crypto.getRandomValues(a);S.settings.syncToken=[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}}
 function scheduleSync(){if(!S.settings.syncUrl)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(true),5000)}
@@ -1247,6 +1304,7 @@ function applyRemote(d){
   if(d.profile){const eq=Object.assign({},S.profile.equipment,d.profile.equipment||{});S.profile=Object.assign({},S.profile,d.profile,{equipment:eq})}
   if(d.targets&&d.targets.kcal)S.targets=Object.assign({},S.targets,d.targets);
   if(d.chatAt!=null&&(+d.chatAt||0)>(S.chatAt||0)){S.chat=Array.isArray(d.chat)?d.chat:[];S.chatAt=+d.chatAt;chatHash=JSON.stringify(S.chat)}
+  if(Array.isArray(d.skin)){const m={};d.skin.forEach(x=>{if(x&&x.date)m[x.date]=x});(S.skin||[]).forEach(x=>{const r=m[x.date];if(!r||(x.at||0)>(r.at||0)){if(!r||JSON.stringify(r)!==JSON.stringify(x))S.settings.dirty=true;m[x.date]=x}});S.skin=Object.values(m).sort((a,b)=>a.date<b.date?-1:1)}
   if(d.templatesAt!=null&&(+d.templatesAt||0)>(S.templatesAt||0)){S.templates=Array.isArray(d.templates)?d.templates:[];S.templatesAt=+d.templatesAt;tplHash=JSON.stringify(S.templates)}
   else if(d.templatesAt!=null&&(S.templatesAt||0)>(+d.templatesAt||0))S.settings.dirty=true;
   if(d.activeAt!=null&&(+d.activeAt||0)>(S.activeAt||0)&&!$('#fs').classList.contains('on')){S.active=d.active||null;S.activeAt=+d.activeAt;activeHash=JSON.stringify(S.active)}
@@ -1333,7 +1391,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.27 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.28 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1363,7 +1421,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.27';
+const APP_VERSION='3.28';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();

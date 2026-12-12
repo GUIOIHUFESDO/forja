@@ -60,7 +60,8 @@ const H = {
   Comidas: ['ID', 'Fecha', 'Hora', 'Comida', 'kcal', 'Proteína g', 'Hidratos g', 'Grasa g', 'Alimentos'],
   Medidas: ['Fecha', 'Peso kg', 'Cintura cm', 'Pecho cm', 'Brazo cm', 'Muslo cm'],
   Salud: ['Fecha', 'Pasos', 'Sueño h', 'Pulso reposo', 'HRV ms', 'Kcal activas', 'Peso kg'],
-  Perfil: ['Campo', 'Valor']
+  Perfil: ['Campo', 'Valor'],
+  Piel: ['Fecha', 'Granos nuevos', 'Tipo', 'Duelen', 'Zonas', 'Factores', 'Notas', 'Actualizado']
 };
 const PERFIL = [['Edad', 'age'], ['Sexo', 'sex'], ['Altura cm', 'height'], ['Objetivo', 'goal'], ['Salud y limitaciones', 'health'], ['Nivel', 'level'],
   ['Material casa', 'eq.casa'], ['Material gym', 'eq.gym'], ['Material sin material', 'eq.nada'],
@@ -80,6 +81,8 @@ function mergeData(d) {
   out.meals = byId(cur.meals, d.meals, del.meals).sort((a, b) => (String(a.date) + (a.time || '')) < (String(b.date) + (b.time || '')) ? -1 : 1);
   const mt = {}; (cur.metrics || []).concat(d.metrics || []).forEach(x => { if (x && x.date) mt[x.date] = Object.assign({}, mt[x.date] || {}, x); });
   out.metrics = Object.keys(mt).sort().map(k => { const r = { date: k }; Object.keys(mt[k]).forEach(f => { const x = mt[k][f]; if (f !== 'date' && x !== '' && x != null && Number(x) !== 0) r[f] = x; }); return r; }).filter(r => Object.keys(r).length > 1);
+  if (!Array.isArray(d.skin)) out.skin = cur.skin || [];
+  else { const sk = {}; (cur.skin || []).forEach(x => { if (x && x.date) sk[x.date] = x; }); d.skin.forEach(x => { if (x && x.date && (!sk[x.date] || (Number(x.at) || 0) >= (Number(sk[x.date].at) || 0))) sk[x.date] = x; }); out.skin = Object.keys(sk).sort().map(k => sk[k]); }
   if (!d.profile) out.profile = cur.profile;
   if (!d.targets) out.targets = cur.targets;
   if (d.health == null) out.health = [];
@@ -101,6 +104,7 @@ function writeAll(d) {
   put('Carreras', car);
   put('Comidas', (d.meals || []).map(m => [m.id, m.date, m.time, m.name, m.kcal, m.p, m.c, m.f, (m.items || []).map(it => it.name + ' ' + (it.g || 0) + 'g' + (it.kcal != null ? ' · ' + Math.round(it.kcal) + ' kcal P' + Math.round(it.p || 0) + ' C' + Math.round(it.c || 0) + ' G' + Math.round(it.f || 0) : '')).join('; ')]));
   put('Medidas', (d.metrics || []).map(m => [m.date, v(m.weight), v(m.waist), v(m.chest), v(m.arm), v(m.thigh)]));
+  if (Array.isArray(d.skin)) put('Piel', d.skin.map(x => [x.date, x.n, x.type || '', x.pain ? 'sí' : '', (x.zones || []).join(', '), (x.factors || []).join(', '), x.note || '', x.at || '']));
   upsertHealth(d.health || []);
   if (d.activeAt != null) writeActive(d.active, d.activeAt);
   if (d.chatAt != null) writeActive(d.chat, d.chatAt, 'Chat');
@@ -175,12 +179,13 @@ function readAll() {
     items: String(r['Alimentos'] || '').split(';').map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.*)\s(\d+(?:[.,]\d+)?)g(?: · (\d+) kcal P(\d+) C(\d+) G(\d+))?$/); if (!m) return { name: s, g: 0 }; const o = { name: m[1], g: num(m[2]) }; if (m[3] != null) { o.kcal = num(m[3]); o.p = num(m[4]); o.c = num(m[5]); o.f = num(m[6]); } return o; }) }));
   const metrics = read('Medidas').map(r => clean({ date: r['Fecha'], weight: num(r['Peso kg']), waist: num(r['Cintura cm']), chest: num(r['Pecho cm']), arm: num(r['Brazo cm']), thigh: num(r['Muslo cm']) }));
   const health = read('Salud').map(r => clean({ date: r['Fecha'], steps: num(r['Pasos']), sleepH: num(r['Sueño h']), restHR: num(r['Pulso reposo']), hrv: num(r['HRV ms']), activeKcal: num(r['Kcal activas']), weight: num(r['Peso kg']) }));
+  const skin = read('Piel').map(r => ({ date: day(r['Fecha']), n: num(r['Granos nuevos']) || 0, type: String(r['Tipo'] || ''), pain: String(r['Duelen']).toLowerCase().startsWith('s'), zones: String(r['Zonas'] || '').split(',').map(x => x.trim()).filter(Boolean), factors: String(r['Factores'] || '').split(',').map(x => x.trim()).filter(Boolean), note: String(r['Notas'] || ''), at: num(r['Actualizado']) || 0 }));
   const pf = {}; read('Perfil').forEach(r => { pf[r['Campo']] = r['Valor']; });
   const profile = { equipment: {} }, targets = {};
   PERFIL.forEach(([l, k]) => { const x = pf[l]; if (x === undefined || x === '') return; if (k.startsWith('eq.')) profile.equipment[k.slice(3)] = String(x); else if (k.startsWith('t.')) targets[k.slice(2)] = num(x); else profile[k] = (k === 'age' || k === 'height') ? num(x) : String(x); });
   const act = readActive(), chat = readActive('Chat'), tpl = readActive('Plantillas');
   const deleted = JSON.parse(PROPS.getProperty('DELETED') || '{"workouts":[],"meals":[]}');
-  return { deleted: deleted, workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt, chat: chat.active, chatAt: chat.activeAt, templates: tpl.active || [], templatesAt: tpl.activeAt };
+  return { deleted: deleted, workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt, chat: chat.active, chatAt: chat.activeAt, templates: tpl.active || [], templatesAt: tpl.activeAt, skin: skin };
 }
 
 /* ---------- entreno en curso (para seguirlo en otro dispositivo) ---------- */
