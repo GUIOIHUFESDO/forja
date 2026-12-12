@@ -144,7 +144,7 @@ body.coach main{padding:0}
 /* modo entreno */
 .fs{position:fixed;inset:0;background:#0d0d0d;z-index:50;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 14px)}
 .fs.on{display:flex}
-.fs-top{display:flex;align-items:center;gap:12px;height:44px}
+.fs-top{display:flex;align-items:center;gap:12px;height:44px;position:relative;z-index:41}
 .fs-prog{flex:1;display:flex;gap:4px}
 .fs-prog i{flex:1;height:4px;border-radius:99px;background:#2a2a2a;overflow:hidden;position:relative}
 .fs-prog i b{position:absolute;left:0;top:0;bottom:0;background:var(--green);border-radius:99px;transition:width .4s}
@@ -313,12 +313,16 @@ html[data-theme=light] .msov{background:rgba(0,0,0,.3)}
 .wkgrid .gl{font-size:10.5px;fill:var(--mute)}
 .tmbox{text-align:center;padding:10px 0 4px}.tm-l{font-size:14px;color:var(--mute);text-transform:uppercase;letter-spacing:.08em}.tm-v{font-size:96px;font-weight:600;letter-spacing:-.04em;line-height:1.05;font-variant-numeric:tabular-nums}
 .tm-bar{height:6px;border-radius:99px;background:var(--tile2);overflow:hidden;margin:10px 0 8px}.tm-bar b{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .15s linear}
+.wpause{position:absolute;inset:0;z-index:40;background:rgba(10,10,10,.86);display:none;align-items:center;justify-content:center;text-align:center;cursor:pointer}.wpause.on{display:flex}
+.wp-ic{width:110px;height:110px;border-radius:50%;background:var(--green);color:#0c0c0c;font-size:44px;display:flex;align-items:center;justify-content:center;margin:18px auto 14px;padding-left:8px}
+html[data-theme=light] .wpause{background:rgba(243,243,240,.92)}
+#wPauseBtn{font-size:13px;letter-spacing:-1px}
 </style>
 </head>
 <body>
 <main id="main"></main>
 <div id="timer" class="timer" style="display:none"><div class="grow"><div class="mute small">Descanso</div><b id="timerVal">0:00</b></div><button class="chip" onclick="addRest(15)">+15 s</button><button class="chip" onclick="stopRest()">Saltar</button></div>
-<div id="fs" class="fs"><div id="howPanel" class="howpanel" onclick="if(event.target===this)closeHow()"></div><div id="flash" class="flash"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="fs-top"><button class="icon-btn" onclick="fsClose()" aria-label="Cerrar">✕</button><div class="fs-bars"><div class="fs-prog" id="fsProg"></div><div class="fs-tbar" id="fsTBar"><b></b></div></div><span class="fs-time" id="fsTime">0:00</span></div><div id="fsBody" class="fs-body"></div></div>
+<div id="fs" class="fs"><div id="howPanel" class="howpanel" onclick="if(event.target===this)closeHow()"></div><div id="flash" class="flash"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div class="fs-top"><button class="icon-btn" onclick="fsClose()" aria-label="Cerrar">✕</button><button class="icon-btn" id="wPauseBtn" onclick="wPause()" aria-label="Pausar entreno">❚❚</button><div class="fs-bars"><div class="fs-prog" id="fsProg"></div><div class="fs-tbar" id="fsTBar"><b></b></div></div><span class="fs-time" id="fsTime">0:00</span></div><div id="fsBody" class="fs-body"></div><div id="wPauseOv" class="wpause" onclick="wPause()"><div><div class="tm-l">Entreno en pausa</div><div class="wp-ic">▶</div><div class="small mute">Toca para reanudar</div></div></div></div>
 <div id="run" class="runov" style="display:none"><div id="runBody" style="text-align:center"></div><div class="row" style="margin-top:34px;width:100%;max-width:400px"><button class="btn sec" id="pauseBtn" onclick="pauseRun()">Pausa</button><button class="btn sec" onclick="skipRun()">Saltar</button></div><button class="btn sec" style="max-width:400px" onclick="endRun(false)">Terminar</button></div>
 <div id="sheet" class="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
 <nav class="tabs" id="nav"></nav>
@@ -331,6 +335,7 @@ html[data-theme=light] .msov{background:rgba(0,0,0,.3)}
 <script>
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+document.addEventListener('keydown',e=>{if(e.key!==' '||e.repeat)return;const fs=document.getElementById('fs');if(!fs||!fs.classList.contains('on')||!S.active||!S.active.startedAt)return;if(document.activeElement&&document.activeElement.matches('input,textarea,select'))return;e.preventDefault();wPause()});
 /* Intro en el modo entreno: marca la serie / salta el descanso */
 document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing||e.repeat)return;
@@ -338,6 +343,7 @@ document.addEventListener('keydown',e=>{
   if(document.activeElement&&document.activeElement.matches('input,textarea,select'))return;
   const hp=document.getElementById('howPanel');if(hp&&hp.classList.contains('on'))return;
   const ph=S.active.fs.phase;
+  if(S.active.pausedAt){e.preventDefault();return wPause()}
   if(ph==='set'){e.preventDefault();fsDone()}else if(ph==='rest'){e.preventDefault();restSkip()}
 });
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
@@ -749,7 +755,7 @@ Sé breve. Responde SOLO JSON: {"name":"","en":"nombre en inglés estilo Exercis
 
 /* ---------- MODO ENTRENO (pantalla completa) ---------- */
 let fsTick=null,restIv=null,lastBeep=-1;
-function fsOpen(i){if(S.active&&!S.active.startedAt){S.active.startedAt=Date.now();S.active.date=nowLocal();save()}
+function fsOpen(i){setTimeout(wPauseUI,0);if(S.active&&!S.active.startedAt){S.active.startedAt=Date.now();S.active.date=nowLocal();save()}
   const w=S.active;if(!w||!w.exercises.length)return;
   w.fs=w.fs||{i:0,phase:'set'};
   if(i!=null){w.fs.i=i;w.fs.phase='set'}
@@ -758,7 +764,7 @@ function fsOpen(i){if(S.active&&!S.active.startedAt){S.active.startedAt=Date.now
   $('#fs').classList.add('on');fsRender('fadein');clearInterval(fsTick);fsTick=setInterval(fsClock,1000);fsClock();
 }
 function fsClose(){$('#fs').classList.remove('on');clearInterval(fsTick);clearInterval(restIv);clearInterval(tmIv);tmIv=null;if(S.active&&S.active.fs.tm)S.active.fs.tm=null;if(S.active&&S.active.fs.phase==='rest'){S.active.fs.phase='set'}save();render()}
-function tProg(w){const el=w.startedAt?(Date.now()-w.startedAt)/1000:0,tot=(+w.minutes||45)*60;return {el,tot,f:Math.min(1,el/tot),over:el>tot}}
+function tProg(w){const el=w.startedAt?((w.pausedAt||Date.now())-w.startedAt)/1000:0,tot=(+w.minutes||45)*60;return {el,tot,f:Math.min(1,el/tot),over:el>tot}}
 function fsClock(){if(!S.active)return;const t=tProg(S.active);$('#fsTime').innerHTML=mmss(t.el)+`<small> / ${S.active.minutes||45}′</small>`;const b=$('#fsTBar');if(b){b.classList.toggle('over',t.over);b.firstChild.style.width=(t.f*100)+'%'}}
 function curSet(e){const j=e.sets.findIndex(s=>!s.done);return j<0?e.sets.length-1:j}
 function fsProg(){const w=S.active;$('#fsProg').innerHTML=w.exercises.map((e,k)=>`<i><b style="width:${e.sets.filter(s=>s.done).length/e.sets.length*100}%;${k===w.fs.i&&w.fs.phase!=='done'?'':'opacity:.85'}"></b></i>`).join('')}
@@ -787,11 +793,11 @@ function fsGo(d){const w=S.active,n=w.exercises.length;const k=w.fs.i+d;if(k<0||
 /* cuenta atrás para ejercicios de tiempo */
 let tmIv=null,tmLast=-1;
 function tmHtml(t){return `<div class="tmbox"><div class="tm-l" id="tmL">${t.prepEnd&&Date.now()<t.prepEnd?'Prepárate':'Aguanta'}</div><div class="tm-v" id="tmV">0</div><div class="tm-bar"><b id="tmB"></b></div><small class="mute" id="tmS">objetivo ${t.total} s</small></div>
-  <div class="row" style="gap:10px;margin-top:14px"><button class="btn ghost grow" style="margin:0" onclick="tmPause()" id="tmP">${t.paused?'Seguir':'Pausa'}</button><button class="btn grow" style="margin:0" onclick="tmFinish()">Terminar</button></div>
+  <button class="btn" style="margin:14px 0 0;justify-content:center" onclick="tmFinish()">Terminar ya</button>
   <button class="linkbtn" style="display:block;margin:10px auto 0" onclick="tmCancel()">Cancelar</button>`}
-function tmStart(){const w=S.active,e=w.exercises[w.fs.i],s=e.sets[curSet(e)],tot=Math.max(1,num(s.reps)||firstNum(e.target)||30),now=Date.now();w.fs.tm={total:tot,prepEnd:now+3000,end:now+3000+tot*1000,paused:false,left:0};tmLast=-1;unlockAudio();requestWake();save(true);fsRender();clearInterval(tmIv);tmIv=setInterval(tmTick,150)}
+function tmStart(){const w=S.active,e=w.exercises[w.fs.i],s=e.sets[curSet(e)],tot=Math.max(1,num(s.reps)||firstNum(e.target)||30),now=Date.now();w.fs.tm={total:tot,prepEnd:now+5000,end:now+5000+tot*1000,paused:false,left:0};tmLast=-1;unlockAudio();requestWake();save(true);fsRender();clearInterval(tmIv);tmIv=setInterval(tmTick,150)}
 function tmLeft(t){return t.paused?t.left:Math.max(0,t.end-Date.now())}
-function tmTick(){const w=S.active;if(!w||!w.fs.tm){clearInterval(tmIv);return}const t=w.fs.tm,now=Date.now(),prep=!t.paused&&t.prepEnd&&now<t.prepEnd,left=prep?t.total*1000:tmLeft(t),v=$('#tmV');
+function tmTick(){const w=S.active;if(!w||!w.fs.tm){clearInterval(tmIv);return}if(w.pausedAt)return;const t=w.fs.tm,now=Date.now(),prep=!t.paused&&t.prepEnd&&now<t.prepEnd,left=prep?t.total*1000:tmLeft(t),v=$('#tmV');
   if(!tmIv&&!t.paused){tmIv=setInterval(tmTick,150)}
   if(prep){const p=Math.ceil((t.prepEnd-now)/1000);if(v)v.textContent=p;if($('#tmL'))$('#tmL').textContent='Prepárate';if(p!==tmLast){tmLast=p;beep(1,620,.15)}if($('#tmB'))$('#tmB').style.width='0%';return}
   const sec=Math.ceil(left/1000);if(v)v.textContent=sec>=60?mmss(sec):sec;if($('#tmL'))$('#tmL').textContent=t.paused?'En pausa':'Aguanta';if($('#tmB'))$('#tmB').style.width=((1-left/(t.total*1000))*100)+'%';
@@ -822,17 +828,22 @@ function fsRestHtml(){
   <button class="skip" onclick="restSkip()">Saltar descanso</button></div>`;
 }
 let restRaf=0;
-function ringFrame(){const w=S.active;if(!w||w.fs.phase!=='rest')return;const left=Math.max(0,(w.fs.restEnd-Date.now())/1000),C=2*Math.PI*130,p=$('#ringP');if(p)p.setAttribute('stroke-dashoffset',C*(1-left/w.fs.restTotal));restRaf=requestAnimationFrame(ringFrame)}
+function ringFrame(){const w=S.active;if(!w||w.fs.phase!=='rest')return;if(w.pausedAt){restRaf=requestAnimationFrame(ringFrame);return}const left=Math.max(0,(w.fs.restEnd-Date.now())/1000),C=2*Math.PI*130,p=$('#ringP');if(p)p.setAttribute('stroke-dashoffset',C*(1-left/w.fs.restTotal));restRaf=requestAnimationFrame(ringFrame)}
 function startFsRest(){clearInterval(restIv);cancelAnimationFrame(restRaf);lastBeep=-1;restIv=setInterval(restTick,200);restTick();restRaf=requestAnimationFrame(ringFrame)}
 function restTick(){
-  const w=S.active;if(!w||w.fs.phase!=='rest')return clearInterval(restIv);
+  const w=S.active;if(!w||w.fs.phase!=='rest')return clearInterval(restIv);if(w.pausedAt)return;
   const left=(w.fs.restEnd-Date.now())/1000,n=$('#restN');
   if(n)n.textContent=mmss(Math.ceil(Math.max(0,left)));
   const s=Math.ceil(left),rg=$('#ring');if(rg)rg.classList.toggle('hot',s<=3&&s>0);if(s<=3&&s>0&&s!==lastBeep){lastBeep=s;beep(1,880,.08)}
-  if(left<=0){clearInterval(restIv);beep(1,1320,.35);if(navigator.vibrate)navigator.vibrate([200,80,200]);w.fs.phase='set';save(true);fsRender('fadein')}
+  if(left<=0){clearInterval(restIv);beep(1,1320,.35);if(navigator.vibrate)navigator.vibrate([200,80,200]);w.fs.phase='set';save(true);fsRender('fadein');autoTm()}
 }
 function restAdj(d){const w=S.active;w.fs.restEnd+=d*1000;w.fs.restTotal=Math.max(5,w.fs.restTotal+d);restTick();cancelAnimationFrame(restRaf);restRaf=requestAnimationFrame(ringFrame)}
-function restSkip(){clearInterval(restIv);S.active.fs.phase='set';save(true);fsRender('fadein')}
+function restSkip(){clearInterval(restIv);S.active.fs.phase='set';save(true);fsRender('fadein');autoTm()}
+function wPause(){const w=S.active;if(!w||!w.startedAt)return;const now=Date.now();
+  if(!w.pausedAt){w.pausedAt=now}else{const d=now-w.pausedAt;w.startedAt+=d;if(w.fs.restEnd)w.fs.restEnd+=d;const t=w.fs.tm;if(t&&!t.paused){t.end+=d;if(t.prepEnd)t.prepEnd+=d}w.pausedAt=null}
+  save(true);wPauseUI();fsClock()}
+function wPauseUI(){const p=!!(S.active&&S.active.pausedAt),o=$('#wPauseOv'),b=$('#wPauseBtn');if(o)o.classList.toggle('on',p);if(b){b.textContent=p?'▶':'❚❚';b.setAttribute('aria-label',p?'Reanudar entreno':'Pausar entreno')}}
+function autoTm(){const w=S.active;if(!w||w.fs.phase!=='set'||w.fs.tm)return;const e=w.exercises[w.fs.i];if(e&&e.type==='time'&&!e.sets.every(x=>x.done))tmStart()}
 function fsDoneHtml(){
   const w=S.active,sets=w.exercises.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0),reps=w.exercises.reduce((a,e)=>a+(e.type==='time'?0:e.sets.filter(s=>s.done).reduce((b,s)=>b+(num(s.reps)||0),0)),0),min=Math.round((Date.now()-w.startedAt)/60000);
   const cols=['#2bd17e','#3d6bff','#f3f3f1','#f2b84b'];
@@ -860,7 +871,7 @@ function edRender(){const w=wEd;$('#sheetBody').innerHTML=`<div class="row" styl
   <button class="btn" onclick="edSave()"><span>Guardar cambios</span>${ARROW}</button>`}
 function edSave(){const w=wEd;w.exercises=w.exercises.map(e=>({...e,name:(e.name||'').trim()||'Ejercicio',muscles:(e.muscles&&e.muscles.length)?e.muscles:inferMuscles(e.name),sets:e.sets.map(s=>({...s,done:true}))})).filter(e=>e.sets.length);
   const i=S.workouts.findIndex(x=>x.id===w.id);if(i<0)return closeSheet();S.workouts[i]=w;S.workouts.sort((a,b)=>String(a.date)<String(b.date)?-1:1);wEd=null;save();closeSheet();toast('Entreno actualizado');render();checkMilestones(true)}
-function finish(){
+function finish(){if(S.active&&S.active.pausedAt)wPause();
   const w=S.active;
   const rec={id:w.id,date:w.date,location:w.location,minutes:Math.round((Date.now()-w.startedAt)/60000),title:w.title,type:w.type,rpe:w.rpe||null,notes:w.notes||'',
     run:w.run?{title:w.run.title,done:!!w.run.done,intervals:w.run.intervals}:null,
@@ -1466,7 +1477,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.32 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.33 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1496,7 +1507,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.32';
+const APP_VERSION='3.33';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
