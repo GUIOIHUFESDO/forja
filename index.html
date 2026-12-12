@@ -217,7 +217,7 @@ body.coach main{padding:0}
 @keyframes fall{to{transform:translateY(105vh) rotate(540deg);opacity:.2}}
 .sheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
 .sheet.on{display:flex}
-.sheet>div{background:#1b1b1b;border-radius:24px 24px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-height:75vh;overflow:auto;animation:up .25s ease}
+.sheet>div{background:#1b1b1b;border-radius:24px 24px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 20px);width:100%;max-height:88vh;overflow:auto;animation:up .25s ease}
 @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
 
 @media (min-width:900px){
@@ -304,6 +304,13 @@ html[data-theme=light] .msov{background:rgba(0,0,0,.3)}
 .chips.sk{margin-top:10px}.chips.sk .chip{padding:7px 11px;font-size:13.5px}
 .skf{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.skf:last-child{border-bottom:0}.skf .bars{flex:1;display:flex;flex-direction:column;gap:3px}.skf .bars i{display:block;height:6px;border-radius:99px}
 .aitext p{margin:0 0 10px}.aitext ul{margin:0 0 10px;padding-left:18px}.aitext li{margin:3px 0}
+.wheel{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;margin:14px 0 6px;user-select:none;-webkit-user-select:none}
+.wcol{height:220px;width:96px;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wcol::-webkit-scrollbar{display:none}.wcol.dec{width:56px}.wcol .wpad{height:90px}
+.wcol .wi{height:40px;line-height:40px;text-align:center;font-size:28px;font-weight:500;font-variant-numeric:tabular-nums;scroll-snap-align:center;color:var(--text)}
+.wheel .wband{position:absolute;left:0;right:0;top:50%;height:42px;margin-top:-21px;border-radius:12px;background:var(--tile);z-index:-1}
+.wheel .wsep{font-size:28px;font-weight:500}.wheel .wu{font-size:17px;color:var(--mute);margin-left:6px;width:34px}
+.wkgrid .gl{font-size:10.5px;fill:var(--mute)}
 </style>
 </head>
 <body>
@@ -548,41 +555,48 @@ const SKZ=['Frente','Mejillas','Barbilla','Mandíbula','Nariz','Cuello','Espalda
 const skinOf=d=>(S.skin||[]).find(x=>x.date===d);
 function skinSet(d,patch){S.skin=S.skin||[];let e=skinOf(d);if(!e){e={date:d,n:0,type:'',pain:false,zones:[],factors:[],note:''};S.skin.push(e);S.skin.sort((a,b)=>a.date<b.date?-1:1)}Object.assign(e,patch);e.at=Date.now();save();render()}
 function skinTog(d,k,v){const e=skinOf(d);if(!e)return;const a=new Set(e[k]||[]);a.has(v)?a.delete(v):a.add(v);skinSet(d,{[k]:[...a]})}
-function skinCard(){const d=skinSel||today(),e=skinOf(d),days=Array.from({length:7},(_,i)=>dateAdd(today(),i-6)),WD=['D','L','M','X','J','V','S'];
-  return `<div class="sec"><span>Piel · granos nuevos</span><button class="linkbtn" onclick="go('progreso');setTimeout(()=>{const p=document.getElementById('skinPanel');if(p)p.scrollIntoView({block:'start'})},80)">Análisis</button></div>
-  <div class="panel"><div class="skd">${days.map(x=>{const s=skinOf(x);return `<button class="${x===d?'sel':''} ${s?(s.n>0?'hit':'zero'):''}" onclick="skinSel='${x}';render()"><small>${x===today()?'hoy':WD[new Date(x+'T12:00').getDay()]}</small><b>${s?s.n:'·'}</b></button>`}).join('')}</div>
-  <div class="small mute" style="margin-bottom:8px">${d===today()?'¿Cuántos granos nuevos te han salido hoy?':'¿Cuántos nuevos el '+fmtDate(d)+'?'}${e?'':' · sin registrar'}</div>
-  <div class="skn">${[0,1,2,3,4,5].map(n=>`<button class="${e&&(n===5?e.n>=5:e.n===n)?'on':''}" onclick="skinSet('${d}',{n:${n}})">${n===5?'5+':n}</button>`).join('')}</div>
-  ${e&&e.n>0?`<div class="chips sk">${[['internos','Internos'],['superficiales','Superficiales'],['ambos','Ambos']].map(([k,l])=>`<button class="chip ${e.type===k?'on':''}" onclick="skinSet('${d}',{type:'${k}'})">${l}</button>`).join('')}<button class="chip ${e.pain?'on':''}" onclick="skinSet('${d}',{pain:${!e.pain}})">Duelen</button></div>
-  <div class="chips sk">${SKZ.map(z=>`<button class="chip ${(e.zones||[]).includes(z)?'on':''}" onclick="skinTog('${d}','zones','${z}')">${z}</button>`).join('')}</div>`:''}
-  ${e?`<div class="chips sk">${SKF.map(z=>`<button class="chip ${(e.factors||[]).includes(z)?'on':''}" onclick="skinTog('${d}','factors','${z}')">${z}</button>`).join('')}</div>`:''}
-  </div>`}
+let skD=null;
+function openSkin(d){d=d||today();const e=skinOf(d);skD=e&&e.n>0?structuredClone(e):{date:d,n:1,type:'',pain:false,zones:[],factors:[],note:''};skRender();$('#sheet').classList.add('on')}
+function skTog(k,v){const a=new Set(skD[k]||[]);a.has(v)?a.delete(v):a.add(v);skD[k]=[...a];skRender()}
+function skRender(){const d=skD,ex=skinOf(d.date),recent=(S.skin||[]).filter(x=>x.n>0).slice(-5).reverse();
+  $('#sheetBody').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">Piel</div><h2 style="font-size:24px;margin:4px 0 0">Granos nuevos</h2></div><button class="icon-btn" onclick="closeSheet()" aria-label="Cerrar">✕</button></div>
+  <div class="field" style="margin-top:12px"><span>Día</span><input type="date" value="${d.date}" max="${today()}" onchange="const e=skinOf(this.value);skD=e&&e.n>0?structuredClone(e):{...skD,date:this.value||today()};skRender()"></div>
+  <label>¿Cuántos nuevos?</label><div class="skn">${[1,2,3,4,5].map(n=>`<button class="${(n===5?d.n>=5:d.n===n)?'on':''}" onclick="skD.n=${n};skRender()">${n===5?'5+':n}</button>`).join('')}</div>
+  <label>Tipo</label><div class="chips sk" style="margin-top:0">${[['internos','Internos'],['superficiales','Superficiales'],['ambos','Ambos']].map(([k,l])=>`<button class="chip ${d.type===k?'on':''}" onclick="skD.type='${k}';skRender()">${l}</button>`).join('')}<button class="chip ${d.pain?'on':''}" onclick="skD.pain=!skD.pain;skRender()">Duelen</button></div>
+  <label>Zona</label><div class="chips sk" style="margin-top:0">${SKZ.map(z=>`<button class="chip ${(d.zones||[]).includes(z)?'on':''}" onclick="skTog('zones','${z}')">${z}</button>`).join('')}</div>
+  <label>Otros factores (opcional)</label><div class="chips sk" style="margin-top:0">${SKF.map(z=>`<button class="chip ${(d.factors||[]).includes(z)?'on':''}" onclick="skTog('factors','${z}')">${z}</button>`).join('')}</div>
+  <button class="btn" onclick="skSave()"><span>Guardar</span>${ARROW}</button>
+  ${ex&&ex.n>0?`<button class="btn ghost" onclick="skDel()">Borrar este registro</button>`:''}
+  ${recent.length?`<div class="sec" style="margin-top:14px"><span>Últimos brotes</span></div>${recent.map(x=>`<button class="list-item" style="width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left" onclick="openSkin('${x.date}')"><div class="grow"><div class="small">${fmtDate(x.date)} · ${x.n>=5?'5+':x.n} nuevo${x.n>1?'s':''}</div><div class="mute small">${[x.type,x.pain?'duelen':'',(x.zones||[]).join(', ')].filter(Boolean).join(' · ')||'—'}</div></div><span class="chev">›</span></button>`).join('')}`:''}`}
+function skSave(){const d=skD;S.skin=(S.skin||[]).filter(x=>x.date!==d.date);S.skin.push({...d,at:Date.now()});S.skin.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();toast('Apuntado');render()}
+function skDel(){const d=skD.date;S.skin=(S.skin||[]).filter(x=>x.date!==d);S.skin.push({date:d,n:0,type:'',pain:false,zones:[],factors:[],note:'',at:Date.now()});S.skin.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();toast('Registro borrado');render()}
+function skinBtn(){const e=skinOf(today());return `<button class="btn sec" style="margin-top:22px" onclick="openSkin()"><span>Piel</span><span class="small" style="opacity:.7">${e&&e.n>0?(e.n>=5?'5+':e.n)+' granos nuevos hoy':'apuntar granos nuevos'}</span></button>`}
 /* análisis: comida de los 1-3 días anteriores frente a granos nuevos */
 const SKCAT=[['Lácteos','leche|yogur|queso|kefir|nata|helado|cuajada|natillas|batido|whey|lacteo|mantequilla'],['Batido de proteína','batido|whey|proteina en polvo'],['Azúcar y dulces','azucar|dulce|galleta|bollo|bolleria|chocolate|helado|tarta|donut|croissant|magdalena|mermelada|miel|caramelo|natillas|flan|refresco|\\bcola\\b|zumo|barrita|cereales|nutella|cacao'],['Chocolate','chocolate|cacao|nutella'],['Zumos y refrescos','zumo|refresco|\\bcola\\b|fanta|bebida azucarada'],['Harinas refinadas','\\bpan\\b|barra|pizza|pasta|macarron|espagueti|bocadillo|tostada|galleta|croissant|fajita|wrap|noodle|bee hoon|fideo'],['Fritos y comida rápida','frit|pizza|hamburguesa|kebab|nugget|rebozad|empanad|croqueta|churro|albondiga'],['Alcohol','cerveza|vino|alcohol|\\bgin\\b|\\bron\\b|vodka|whisky|sidra|copa'],['Huevos','huevo|tortilla'],['Frutos secos','nuez|nueces|almendra|cacahuete|anacardo|frutos secos|pistacho'],['Picante','picante|curry|chile|guindilla|jalape']].map(([l,r])=>[l,new RegExp(r)]);
 function mealTxt(d){return S.meals.filter(m=>m.date===d).map(m=>dnorm([m.name,...(m.items||[]).map(i=>i.name)].join(' '))).join(' | ')}
-function skinStats(){const sk=(S.skin||[]).filter(x=>x.n!=null),logged=new Set(S.meals.map(m=>m.date));
+function skinDays(){const sk=S.skin||[];if(!sk.length)return [];const out=[];for(let d=sk[0].date;d<=today();d=dateAdd(d,1)){const e=skinOf(d);out.push({date:d,n:e?(+e.n||0):0,e})}return out}
+function skinStats(){const sk=skinDays(),logged=new Set(S.meals.map(m=>m.date));
   const usable=sk.filter(x=>[1,2,3].filter(k=>logged.has(dateAdd(x.date,-k))).length>=2);
   const items={};S.meals.forEach(m=>(m.items&&m.items.length?m.items.map(i=>i.name):[m.name]).forEach(n=>{const k=dnorm(n).replace(/\d+\s*g?/g,'').trim();if(k.length<3)return;(items[k]=items[k]||{n,days:new Set()}).days.add(m.date)}));
   const freq=Object.entries(items).filter(([k,v])=>v.days.size>=4).sort((a,b)=>b[1].days.size-a[1].days.size).slice(0,15);
   const facs=[...SKCAT.map(([l,re])=>({l,test:d=>re.test(mealTxt(d))})),...freq.map(([k,v])=>({l:v.n,test:d=>v.days.has(d)})),
-    {l:'Entreno el día antes',test:(d,day)=>S.workouts.some(w=>String(w.date).slice(0,10)===dateAdd(day,-1)),life:true},
-    ...SKF.map(f=>({l:f,test:(d,day)=>[day,dateAdd(day,-1)].some(x=>((skinOf(x)||{}).factors||[]).includes(f)),life:true}))];
+    {l:'Entreno el día antes',test:(d,day)=>S.workouts.some(w=>String(w.date).slice(0,10)===dateAdd(day,-1)),life:true}];
   const res=facs.map(f=>{let e=[],o=[];usable.forEach(x=>{const hit=f.life?f.test(null,x.date):[1,2,3].some(k=>f.test(dateAdd(x.date,-k)));(hit?e:o).push(x.n)});const av=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;return {l:f.l,ne:e.length,no:o.length,ae:av(e),ao:av(o),r:(av(e)+.3)/(av(o)+.3)}}).filter(r=>r.ne>=3&&r.no>=3).sort((a,b)=>b.r-a.r);
-  return {days:sk.length,usable:usable.length,total:sk.reduce((s,x)=>s+(+x.n||0),0),res}}
+  return {days:sk.length,outbreaks:sk.filter(x=>x.n>0).length,usable:usable.length,total:sk.reduce((s,x)=>s+(+x.n||0),0),res}}
 function mdBlock(t){const L=String(t||'').split('\n');let h='',ul=false;L.forEach(l=>{const m=l.match(/^\s*[-*•]\s+(.*)/);if(m){if(!ul){h+='<ul>';ul=true}h+='<li>'+md(m[1])+'</li>'}else{if(ul){h+='</ul>';ul=false}if(l.trim())h+='<p>'+md(l.replace(/^#+\s*/,''))+'</p>'}});if(ul)h+='</ul>';return h}
-function skinPanel(){if(!(S.skin||[]).length)return '';const st=skinStats(),last=Array.from({length:30},(_,i)=>dateAdd(today(),i-29)),mx=Math.max(1,...st.res.map(r=>Math.max(r.ae,r.ao)));
+function skinPanel(){if(!(S.skin||[]).some(x=>x.n>0))return '';const st=skinStats(),last=Array.from({length:30},(_,i)=>dateAdd(today(),i-29)),mx=Math.max(1,...st.res.map(r=>Math.max(r.ae,r.ao)));
   return `<div class="panel" id="skinPanel"><h2>Piel y comida</h2>
-  ${barChart(last.map(d=>{const e=skinOf(d);return {label:d.slice(8)==='01'||d===last[0]?fmtDate(d):(+d.slice(8))%5===0?String(+d.slice(8)):'',tip:fmtDate(d)+(e?'':' · sin registrar'),value:e?e.n:0}}),{color:C.warn,unit:''})}
-  <p class="small mute">${st.days} días registrados · ${st.total} granos nuevos · ${st.usable} días con comidas apuntadas los días previos.${st.usable<21?` Hacen falta unas 3 semanas (${st.usable}/21) para que el análisis sea fiable.`:''}</p>
+  ${barChart(last.map(d=>{const e=skinOf(d);return {label:d.slice(8)==='01'||d===last[0]?fmtDate(d):(+d.slice(8))%5===0?String(+d.slice(8)):'',tip:fmtDate(d),value:e?e.n:0}}),{color:C.red,unit:' granos'})}
+  <p class="small mute">${st.outbreaks} días con brotes · ${st.total} granos nuevos en ${st.days} días de seguimiento (los días sin apuntar cuentan como 0).${st.usable<21?` Hacen falta unas 3 semanas con comidas apuntadas (${st.usable}/21) para que el análisis sea fiable.`:''}</p>
   ${st.res.length?`<div class="sec" style="margin-top:4px"><span>Granos nuevos tras…</span><span>media por día</span></div>${st.res.slice(0,6).map(r=>`<div class="skf"><div style="width:42%" class="small">${esc(r.l)}<div class="mute" style="font-size:11.5px">${r.r>=1.5?'<span style="color:var(--warn)">posible relación</span> · ':''}${r.ne} días sí / ${r.no} no</div></div><div class="bars"><i style="width:${r.ae/mx*100}%;background:var(--warn);min-width:3px"></i><i style="width:${r.ao/mx*100}%;background:var(--tile2);min-width:3px"></i></div><span class="small" style="width:66px;text-align:right">${fmtDec(Math.round(r.ae*10)/10)} vs ${fmtDec(Math.round(r.ao*10)/10)}</span></div>`).join('')}<p class="small mute" style="margin-top:8px">Naranja: días después de tomarlo (1–3 días antes). Gris: sin tomarlo. Es correlación, no prueba de causa.</p>`:'<p class="small mute">Cuando tengas más días registrados verás aquí qué alimentos van seguidos de más granos.</p>'}
   ${S.skinAI?`<div class="aitext" style="margin-top:12px">${mdBlock(S.skinAI.text)}<p class="small mute">Análisis del ${fmtDate(S.skinAI.date)}</p></div>`:''}
   <button class="btn ghost" id="skinAiBtn" onclick="skinAnalyze()"><span>${S.skinAI?'Volver a analizar con Claude':'Analizar con Claude'}</span>${ARROW}</button></div>`}
 async function skinAnalyze(){const b=$('#skinAiBtn');if(b){b.disabled=true;b.innerHTML='<span><span class="spin"></span>&nbsp; Analizando</span>'}
-  const sk=S.skin||[],first=sk.length?dateAdd(sk[0].date,-4):today(),rows=[];
+  const sk=S.skin||[],first=sk.length?dateAdd(sk[0].date,-4):today(),rows=[],start=sk.length?sk[0].date:today();
   for(let d=first;d<=today();d=dateAdd(d,1)){const e=skinOf(d),ms=S.meals.filter(m=>m.date===d).map(m=>`${m.time||''} ${m.name}${m.items&&m.items.length>1?' ('+m.items.map(i=>i.name).join(', ')+')':''}`).join('; '),wo=S.workouts.some(w=>String(w.date).slice(0,10)===d);
-    rows.push(`${d} | granos nuevos: ${e?e.n+(e.type?' '+e.type:'')+(e.pain?', duelen':'')+((e.zones||[]).length?', '+e.zones.join('/'):''):'sin registrar'}${e&&(e.factors||[]).length?' | factores: '+e.factors.join(', '):''}${wo?' | entrenó':''} | comió: ${ms||'sin registrar'}`)}
+    rows.push(`${d} | granos nuevos: ${e&&e.n>0?e.n+(e.type?' '+e.type:'')+(e.pain?', duelen':'')+((e.zones||[]).length?', '+e.zones.join('/'):''):d>=start?'0':'—'}${e&&(e.factors||[]).length?' | factores: '+e.factors.join(', '):''}${wo?' | entrenó':''} | comió: ${ms||'sin registrar'}`)}
   const st=skinStats();
-  try{const t=await claude({max_tokens:1500,messages:[{role:'user',content:`Quiero saber si lo que como tiene relación con mis brotes de granos (acné) en la cara. Registro diario:
+  try{const t=await claude({max_tokens:1500,messages:[{role:'user',content:`Quiero saber si lo que como tiene relación con mis brotes de granos (acné) en la cara. Solo apunto los días que me salen granos nuevos; desde el primer registro, los días con 0 son días sin granos nuevos. Registro diario:
 ${rows.join('\n')}
 
 Correlaciones calculadas por la app (media de granos nuevos los días después de tomarlo 1-3 días antes vs sin tomarlo): ${st.res.slice(0,10).map(r=>`${r.l}: ${r.ae.toFixed(1)} vs ${r.ao.toFixed(1)} (${r.ne}/${r.no} días)`).join('; ')||'aún insuficientes'}
@@ -604,7 +618,7 @@ function renderHoy(){
     ${(()=>{const ws=S.metrics.filter(m=>m.weight!=null);const lw=ws[ws.length-1];return `<button class="tile" onclick="go('progreso')"><span class="l">Peso<br>${lw?fmtDate(lw.date):''}</span><span class="v">${lw?fmtDec(lw.weight)+'<small>kg</small>':'—'}</span></button>`})()}
   </div>
   ${weekCard()}
-  ${skinCard()}
+  ${skinBtn()}
   <div class="sec"><span>Recuperación muscular</span><span>días</span></div>
   <div class="tiles">${GROUPS.map(g=>{const n=lg[g]?daysAgo(lg[g]):null,col=n==null?'var(--dim)':n<2?'var(--red)':n<3?'var(--warn)':'var(--green)';return `<div class="mg"><span>${g}</span><span><i class="dot" style="background:${col}"></i>${n==null?'—':n===0?'hoy':n}</span></div>`}).join('')}</div>`;
 }
@@ -1163,7 +1177,8 @@ function msSeries(){const ws=S.workouts,exs=ws.flatMap(w=>w.exercises||[]),best=
     {k:'wo',l:'Entrenos',v:ws.length,st:[1,10,25,50,100,150,200,300],u:'',t:n=>n===1?'Primer entreno':n+' entrenos'},
     {k:'sets',l:'Series totales',v:sets,st:[100,250,500,1000,2500,5000],u:'',t:n=>fmtNum(n)+' series hechas'}]}
 function msAchieved(){const out=[];msSeries().forEach(s=>s.st.forEach(n=>{if(s.v>=n)out.push({id:s.k+':'+n,s,n})}));return out}
-function checkMilestones(celebrate){const a=msAchieved();if(!S.msSeen){S.msSeen=a.map(x=>x.id);S.msDates={};save(true);return}
+function checkMilestones(){}
+function _msUnused(celebrate){const a=msAchieved();if(!S.msSeen){S.msSeen=a.map(x=>x.id);S.msDates={};save(true);return}
   const seen=new Set(S.msSeen),nw=a.filter(x=>!seen.has(x.id));if(!nw.length)return;S.msDates=S.msDates||{};nw.forEach(x=>{S.msSeen.push(x.id);S.msDates[x.id]=today()});save(true);
   if(!celebrate)return;const top={};nw.forEach(x=>{if(!top[x.s.k]||x.n>top[x.s.k].n)top[x.s.k]=x});showMilestone(Object.values(top))}
 function showMilestone(list){const x=list[0],more=list.length-1,cols=['#2bd17e','#3d6bff','#f3f3f1','#f2b84b'];chime(true);const d=document.createElement('div');d.className='msov';d.onclick=e=>{if(e.target===d||e.target.closest('button'))d.remove()};
@@ -1175,7 +1190,7 @@ function milestonesHtml(){const ser=msSeries().filter(s=>s.v>0||['pull','run','g
   return `<div class="panel"><div class="row" style="justify-content:space-between;align-items:baseline;cursor:pointer" onclick="tog('${k}')"><h2 style="margin:0">Hitos</h2><span class="small mute">${got} de ${tot} · ${o?'ocultar':'ver todos'}</span></div>${recent?`<div style="margin-top:6px">${recent}</div>`:''}<div style="margin-top:6px">${(o?rows:rows.slice(0,3)).join('')}</div></div>`}
 function multiChart(){
   const series=MET.map(([k,l,u])=>({k,l,u,pts:rf(S.metrics.filter(m=>m[k]!=null&&m[k]!=='').map(m=>({x:m.date,y:+m[k]})).sort((a,b)=>a.x<b.x?-1:1))})).filter(s=>s.pts.length>=1);
-  if(!series.length)return '<div class="empty">Añade tus medidas para ver la gráfica.</div>';
+  if(!series.length)return '<div class="empty">Añade medidas abajo, una a una, para ver la gráfica.</div>';
   series.forEach(s=>{const b=s.pts[0].y;s.pc=s.pts.map(p=>({x:p.x,y:(p.y/b-1)*100}))});
   const W=CW(),h=190,P={t:16,b:24},all=series.flatMap(s=>s.pc),xs=all.map(p=>+new Date(p.x+'T12:00')),x0=Math.min(...xs),x1=Math.max(...xs);
   let y0=Math.min(0,...all.map(p=>p.y)),y1=Math.max(0,...all.map(p=>p.y));const pd=(y1-y0)*.15||1;y0-=pd;y1+=pd;
@@ -1188,21 +1203,18 @@ function multiChart(){
 }
 function renderProgreso(){
   const met=MET.find(m=>m[0]===metricSel),unit=met[2],pts=rf(S.metrics.filter(m=>m[metricSel]!=null&&m[metricSel]!=='').map(m=>({x:m.date,y:+m[metricSel]})).sort((a,b)=>a.x<b.x?-1:1));
-  const last=pts[pts.length-1],delta=pts.length>1?last.y-pts[0].y:null,ms=muscleSets(),exNames=[...new Set(S.workouts.flatMap(w=>w.exercises.map(e=>e.name)))].sort(),wk=setsByWeek(),wcount=S.workouts.filter(w=>daysAgo(w.date)<7).length;
+  const last=pts[pts.length-1],delta=pts.length>1?last.y-pts[0].y:null,ms=muscleSets(),exNames=[...new Set(S.workouts.flatMap(w=>w.exercises.map(e=>e.name)))].sort(),wcount=S.workouts.filter(w=>daysAgo(w.date)<7).length,gw=(()=>{const ws=weekStart(today()),o=Array(12).fill(0);S.workouts.forEach(w=>{const i=11-Math.round((new Date(ws+'T12:00')-new Date(weekStart(w.date)+'T12:00'))/6048e5);if(i>=0&&i<12)o[i]++});return o})();
   return hdr('Tu evolución','Progreso',`<button class="linkbtn" onclick="openDb('progreso')">Base de datos</button>`)+`
   ${rangeChips()}
-  ${milestonesHtml()}
-  ${skinPanel()}
   <div class="panel"><h2>Todas las medidas</h2><div class="small mute">Peso y medidas juntos · cambio en % desde el primer registro de cada uno</div>${multiChart()}</div>
   <div class="sec"><span>Por separado</span></div>
   <div class="chips sm">${MET.map(([k,l])=>`<button class="chip ${metricSel===k?'on':''}" onclick="metricSel='${k}';render()">${l}</button>`).join('')}</div>
   <div class="panel"><div class="row" style="align-items:baseline;gap:6px"><span style="font-size:48px;font-weight:500;letter-spacing:-.022em;line-height:1">${last?fmtDec(last.y):'—'}</span><span class="mute">${unit}</span>${delta!=null?`<span class="small" style="margin-left:auto;color:${delta>=0?C.green:C.blue}">${delta>0?'+':''}${fmtDec(delta)} desde ${fmtDate(pts[0].x)}</span>`:''}</div>${lineChart(pts,{color:C.green,unit})}
-  <details><summary>Añadir medidas</summary><div class="field" style="margin-top:10px"><span>Fecha</span><input type="date" id="m_date" value="${today()}"></div>${MET.map(([k,l,u])=>`<div class="field"><span>${l} (${u})</span><input id="m_${k}" inputmode="decimal" placeholder="—"></div>`).join('')}
-  <p class="small mute">Peso en ayunas. Cintura a la altura del ombligo, relajado. Brazo flexionado en la parte más ancha.</p><button class="btn" onclick="addMetric()"><span>Guardar medidas</span>${ARROW}</button></details></div>
-  <div class="sec"><span>Entreno</span><span>últimos 7 días</span></div>
-  <div class="tiles t3"><div class="tile sm"><span class="l">Sesiones</span><span class="v">${wcount}</span></div><div class="tile sm"><span class="l">Series</span><span class="v">${wk[wk.length-1].value}</span></div><div class="tile sm"><span class="l">Racha semanas</span><span class="v">${(()=>{let c=0;for(let i=wk.length-1;i>=0&&wk[i].value>0;i--)c++;return c})()}</span></div></div>
-  <div class="panel"><h2>Series por semana</h2>${barChart(wk,{color:C.blue})}</div>
+  <button class="btn ghost" style="margin-top:8px" onclick="openMetric('${metricSel}')"><span>+ Añadir ${met[1].toLowerCase()}</span></button></div>
   <div class="panel"><h2>Volumen por músculo</h2><div class="small mute">Series en 7 días · zona óptima 10–20</div>${hbars(ms)}</div>
+  <div class="sec"><span>Entreno</span></div>
+  <div class="tiles t3"><div class="tile sm"><span class="l">Últimos 7 días</span><span class="v">${wcount}</span></div><div class="tile sm"><span class="l">Media semanal</span><span class="v">${fmtDec(Math.round(gw.reduce((a,x)=>a+x,0)/gw.length*10)/10)}</span></div><div class="tile sm"><span class="l">Racha semanas</span><span class="v">${(()=>{let c=0;for(let i=gw.length-1;i>=0&&gw[i]>0;i--)c++;return c})()}</span></div></div>
+  <div class="panel"><h2>Entrenos por semana</h2><div class="small mute">Cada cuadrito es un entreno · máximo 7 por semana</div>${weekGrid()}</div>
   <div class="sec"><span>Carrera</span></div>
   <div class="panel"><h2>Minutos por sesión</h2>${lineChart(rf(runSeries()),{color:C.blue,unit:'min'})}</div>
   <div class="sec"><span>Ejercicios</span></div>
@@ -1211,9 +1223,30 @@ function renderProgreso(){
   <div class="sec"><span>Revisión semanal</span></div>
   ${checkin?checkinHtml():''}<button class="btn sec" id="ciBtn" onclick="doCheckin()"><span>Analizar mi semana y ajustar objetivos</span>${ARROW}</button>
   <div class="sec"><span>Historial</span><span>${S.workouts.length}</span></div>
-  <details><summary>Ver entrenos</summary>${[...S.workouts].sort(byDateDesc).slice(0,40).map(w=>`<div class="list-item"><div class="grow"><div class="small">${esc(w.title)}</div><div class="mute small">${fmtDate(w.date)} · ${esc(locName(w.location))}${w.minutes?' · '+w.minutes+'′':''}${w.rpe?' · RPE '+w.rpe:''}</div></div><button class="icon-btn" onclick="editWorkout('${w.id}')" aria-label="Editar">✎</button><button class="icon-btn" onclick="delWorkout('${w.id}')">×</button></div>`).join('')||'<p class="mute small">Sin entrenos todavía.</p>'}</details>`;
+  <details><summary>Ver entrenos</summary>${[...S.workouts].sort(byDateDesc).slice(0,40).map(w=>`<div class="list-item"><div class="grow"><div class="small">${esc(w.title)}</div><div class="mute small">${fmtDate(w.date)} · ${esc(locName(w.location))}${w.minutes?' · '+w.minutes+'′':''}${w.rpe?' · RPE '+w.rpe:''}</div></div><button class="icon-btn" onclick="editWorkout('${w.id}')" aria-label="Editar">✎</button><button class="icon-btn" onclick="delWorkout('${w.id}')">×</button></div>`).join('')||'<p class="mute small">Sin entrenos todavía.</p>'}</details>
+  ${skinPanel()}`;
 }
 function exHist(name){const rows=[...S.workouts].sort(byDateDesc).filter(w=>w.exercises.some(e=>e.name===name)).slice(0,6);return '<div style="margin-top:8px">'+rows.map(w=>{const e=w.exercises.find(e=>e.name===name);return `<div class="list-item"><span class="mute small" style="width:64px;flex:none">${fmtDate(w.date)}</span><span class="small">${esc(e.sets.map(s=>fmtSet(s,e)).join(' · '))}</span></div>`}).join('')+'</div>'}
+const MRANGE={weight:[40,150],waist:[50,150],chest:[60,160],arm:[20,60],thigh:[30,90]},MTIP={weight:'En ayunas, después de ir al baño.',waist:'A la altura del ombligo, relajado.',chest:'En la parte más ancha, sin hinchar.',arm:'Flexionado, en la parte más ancha.',thigh:'De pie, en la parte más ancha.'};
+let mEd=null;
+function openMetric(k){const [, l,u]=MET.find(m=>m[0]===k),last=[...S.metrics].reverse().find(m=>+m[k]>0),def={weight:75,waist:80,chest:100,arm:35,thigh:55}[k],v=last?+last[k]:def,[lo,hi]=MRANGE[k];mEd={k,date:today()};
+  const ints=[];for(let i=lo;i<=hi;i++)ints.push(i);
+  $('#sheetBody').innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start"><div><div class="kicker">Añadir medida</div><h2 style="font-size:24px;margin:4px 0 0">${l}</h2></div><button class="icon-btn" onclick="closeSheet()" aria-label="Cerrar">✕</button></div>
+  ${last?`<p class="small mute" style="margin:6px 0 0">Último: ${fmtDec(+last[k])} ${u} · ${fmtDate(last.date)}</p>`:''}
+  <div class="wheel"><div class="wband"></div><div class="wcol" id="wInt"><div class="wpad"></div>${ints.map(i=>`<div class="wi">${i}</div>`).join('')}<div class="wpad"></div></div><span class="wsep">,</span><div class="wcol dec" id="wDec"><div class="wpad"></div>${[0,1,2,3,4,5,6,7,8,9].map(i=>`<div class="wi">${i}</div>`).join('')}<div class="wpad"></div></div><span class="wu">${u}</span></div>
+  <p class="small mute" style="text-align:center;margin:0 0 6px">${MTIP[k]}</p>
+  <div class="field"><span>Fecha</span><input type="date" value="${today()}" max="${today()}" onchange="mEd.date=this.value||today()"></div>
+  <button class="btn" onclick="saveMetric()"><span>Guardar ${l.toLowerCase()}</span>${ARROW}</button>`;
+  $('#sheet').classList.add('on');
+  requestAnimationFrame(()=>{const wi=$('#wInt'),wd=$('#wDec');wi.scrollTop=(Math.floor(v)-lo)*40;wd.scrollTop=Math.round((v-Math.floor(v))*10)%10*40})}
+function saveMetric(){const k=mEd.k,lo=MRANGE[k][0],i=Math.round($('#wInt').scrollTop/40),dd=Math.round($('#wDec').scrollTop/40),v=Math.round((lo+i+Math.min(9,dd)/10)*10)/10,date=mEd.date;
+  const ex=S.metrics.find(x=>x.date===date);ex?ex[k]=v:S.metrics.push({date,[k]:v});S.metrics.sort((a,b)=>a.date<b.date?-1:1);save();closeSheet();toast(MET.find(m=>m[0]===k)[1]+': '+fmtDec(v)+' '+MET.find(m=>m[0]===k)[2]);render()}
+function weekGrid(n=12){const ws=weekStart(today()),wk=[];for(let i=n-1;i>=0;i--){const k=dateAdd(ws,-7*i);wk.push({k,v:0})}S.workouts.forEach(w=>{const o=wk.find(x=>x.k===weekStart(w.date));if(o)o.v++});
+  const W=CW(),cw=W/n,s=Math.min(cw-5,20),gap=4,top=4,h=top+7*(s+gap)+18,cid='g'+(++gid);
+  chReg(cid,{pts:wk.map((x,i)=>[i*cw+cw/2,top]),W,h,b:18,dot:false,lab:i=>`Semana del ${fmtDate(wk[i].k)} · ${wk[i].v} entreno${wk[i].v===1?'':'s'}`});
+  let cells='';wk.forEach((x,i)=>{const cx=i*cw+(cw-s)/2;for(let r=0;r<7;r++){const y=top+(6-r)*(s+gap);cells+=`<rect x="${cx}" y="${y}" width="${s}" height="${s}" rx="${Math.min(5,s/4)}" fill="${r<Math.min(7,x.v)?C.green:C.grid}"/>`}});
+  const labels=wk.map((x,i)=>i%2===(n-1)%2?`<text class="gl" x="${i*cw+cw/2}" y="${h-4}" text-anchor="middle">${+x.k.slice(8)}/${+x.k.slice(5,7)}</text>`:'').join('');
+  return `<svg viewBox="0 0 ${W} ${h}" class="chart wkgrid" data-ch="${cid}">${cells}${labels}</svg>`}
 function addMetric(){
   const date=$('#m_date').value||today(),m={date};let any=false;
   MET.forEach(([k])=>{const v=num($('#m_'+k).value);if(v!=null){m[k]=v;any=true}});
@@ -1391,7 +1424,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.28 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.29 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1421,7 +1454,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.28';
+const APP_VERSION='3.29';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
