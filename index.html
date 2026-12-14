@@ -530,7 +530,7 @@ function renderMsgs(){const el=$('#chat');if(!el)return;
 function askSug(q){$('#chatIn').value=q;sendChat()}
 function fitCP(){const p=$('#coachPanel');if(!p)return;const vv=window.visualViewport;
   if(vv&&innerWidth<900){p.style.height=vv.height+'px';p.style.top=vv.offsetTop+'px';p.classList.toggle('kb',vv.height<innerHeight-120)}else{p.style.height='';p.style.top='';p.classList.remove('kb')}}
-function openCoach(){const p=$('#coachPanel');if(p.classList.contains('on'))return;renderMsgs();fitCP();p.classList.add('on');p.setAttribute('aria-hidden','false');document.body.classList.add('cp-open');chatBottom();
+function openCoach(){const p=$('#coachPanel');if(p.classList.contains('on'))return;if(S.settings.syncUrl)pullSync();renderMsgs();fitCP();p.classList.add('on');p.setAttribute('aria-hidden','false');document.body.classList.add('cp-open');chatBottom();
   if(matchMedia('(pointer:fine)').matches)setTimeout(()=>$('#chatIn').focus(),320);render()}
 function closeCoach(silent){const p=$('#coachPanel');if(!p||!p.classList.contains('on'))return;const i=$('#chatIn');if(i)i.blur();p.classList.remove('on');p.setAttribute('aria-hidden','true');document.body.classList.remove('cp-open');p.style.transform='';if(!silent)render()}
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{fitCP();if(coachOpen())chatBottom()});visualViewport.addEventListener('scroll',fitCP)}
@@ -1345,14 +1345,14 @@ function allData(){
 let chatBusy=false;
 async function sendChat(){
   if(chatBusy)return;const inp=$('#chatIn'),v=inp.value.trim();if(!v)return;
-  inp.value='';inp.style.height='auto';chatBusy=true;S.chat.push({role:'user',content:v});save();renderMsgs();chatBottom(true);
+  inp.value='';inp.style.height='auto';chatBusy=true;S.chat.push(newMsg('user',v));save();renderMsgs();chatBottom(true);
   const msgs=S.chat.slice(-8).map(m=>({role:m.role,content:m.content}));while(msgs.length&&msgs[0].role!=='user')msgs.shift();
   const web=/busca|internet|web|precio|cuesta|actual|noticia|estudio|investigaci|últim|ultim|link|enlace/i.test(v);
   const sys=[{type:'text',text:SYS+'\nResponde breve y práctico (se lee en el móvil). Tienes acceso a TODO el historial del usuario (entrenos, comidas, medidas, salud): úsalo para responder con datos concretos.'+(web?' Si necesitas información actual, busca en internet.':'')+'\n\nRESUMEN ACTUAL:\n'+context(true)},{type:'text',text:allData(),cache_control:{type:'ephemeral'}}];
   try{
     let a;try{a=await claude({system:sys,max_tokens:900,messages:msgs,tools:web?[{type:'web_search_20250305',name:'web_search',max_uses:1}]:undefined})}
     catch(e){if(/tool|web_search/i.test(e.message))a=await claude({system:sys,max_tokens:900,messages:msgs});else throw e}
-    S.chat.push({role:'assistant',content:a||'(sin respuesta)'});
+    S.chat.push(newMsg('assistant',a||'(sin respuesta)'));
   }catch(e){S.chat.pop();if(!inp.value)inp.value=v;toast(e.message,5000)}
   chatBusy=false;S.chat=S.chat.slice(-40);save();renderMsgs();chatBottom(true);
 }
@@ -1366,7 +1366,10 @@ function syncBadge(){const st=syncState();return `<button class="sync-st ${st}" 
 function syncUI(){const el=document.getElementById('syncSt');if(!el)return;const st=syncState();el.className='sync-st '+st;el.title=syncTitle();el.lastChild.textContent=SYNCL[st]}
 async function syncTap(){if(!S.settings.syncUrl)return go('ajustes');if(S.settings.dirty){await syncNow(false)}else{await pullSync(true);toast(syncFail?'No hay conexión con la hoja':'Todo guardado en tu hoja · '+syncTitle().replace('Última sincronización: ',''))}syncUI()}
 window.addEventListener('online',()=>{if(S.settings.dirty)syncNow(true)});
-function chatTail(){const out=[];let n=0;for(const m of (S.chat||[]).slice(-40).reverse()){n+=(m.content||'').length+40;if(n>45000)break;out.unshift({role:m.role,content:m.content})}return out}
+function chatTail(){const out=[];let n=0;for(const m of (S.chat||[]).slice(-40).reverse()){n+=(m.content||'').length+80;if(n>45000)break;out.unshift({role:m.role,content:m.content,id:m.id,ts:m.ts})}return out}
+const chatKey=x=>x.id||('h'+x.role+':'+String(x.content||'').slice(0,300));
+function mergeChat(a,b){const m=new Map();[...(a||[]),...(b||[])].forEach(x=>{if(x&&x.role&&!m.has(chatKey(x)))m.set(chatKey(x),x)});return [...m.values()].map((x,i)=>({x,i})).sort((p,q)=>((p.x.ts||0)-(q.x.ts||0))||(p.i-q.i)).map(p=>p.x).slice(-200)}
+const newMsg=(role,content)=>({role,content,id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now()});
 function markDel(k,id){S.deleted=S.deleted||{workouts:[],meals:[]};(S.deleted[k]=S.deleted[k]||[]).push(id);S.deleted[k]=S.deleted[k].slice(-500)}
 function exportable(){return {deleted:S.deleted||{workouts:[],meals:[]},workouts:S.workouts,meals:S.meals.map(({thumb,...m})=>m),metrics:S.metrics,health:S.health,profile:S.profile,targets:S.targets,active:S.active||null,activeAt:S.activeAt||0,chat:chatTail(),chatAt:S.chatAt||0,templates:S.templates||[],templatesAt:S.templatesAt||0,skin:S.skin||[]}}
 function syncErr(e){return /secreto/i.test(e.message)?'El script no acepta este dispositivo. Vuelve a pegar el enlace del script en Ajustes → Conexiones y pulsa Conectar.':'No se pudo conectar con la hoja: '+e.message}
@@ -1389,7 +1392,8 @@ function applyRemote(d){
   S.metrics.sort((a,b)=>a.date<b.date?-1:1);
   if(d.profile){const eq=Object.assign({},S.profile.equipment,d.profile.equipment||{});S.profile=Object.assign({},S.profile,d.profile,{equipment:eq})}
   if(d.targets&&d.targets.kcal)S.targets=Object.assign({},S.targets,d.targets);
-  if(d.chatAt!=null&&(+d.chatAt||0)>(S.chatAt||0)){S.chat=Array.isArray(d.chat)?d.chat:[];S.chatAt=+d.chatAt;chatHash=JSON.stringify(S.chat)}
+  if(Array.isArray(d.chat)){const rk=new Set(d.chat.map(chatKey)),merged=mergeChat(d.chat,S.chat),minTs=d.chat.length?Math.min(...d.chat.map(x=>x.ts||0)):-1,extra=(S.chat||[]).some(x=>!rk.has(chatKey(x))&&(x.ts||0)>=minTs&&(d.chat.length===0||x.ts));const changed=JSON.stringify(merged)!==JSON.stringify(S.chat||[]);
+    S.chat=merged;S.chatAt=Math.max(S.chatAt||0,+d.chatAt||0);chatHash=JSON.stringify(S.chat);if(extra)S.settings.dirty=true;if(changed&&!chatBusy&&$('#coachPanel')&&$('#coachPanel').classList.contains('on')){renderMsgs();chatBottom()}}
   if(Array.isArray(d.skin)){const m={};d.skin.forEach(x=>{if(x&&x.date)m[x.date]=x});(S.skin||[]).forEach(x=>{const r=m[x.date];if(!r||(x.at||0)>(r.at||0)){if(!r||JSON.stringify(r)!==JSON.stringify(x))S.settings.dirty=true;m[x.date]=x}});S.skin=Object.values(m).sort((a,b)=>a.date<b.date?-1:1)}
   if(d.templatesAt!=null&&(+d.templatesAt||0)>(S.templatesAt||0)){S.templates=Array.isArray(d.templates)?d.templates:[];S.templatesAt=+d.templatesAt;tplHash=JSON.stringify(S.templates)}
   else if(d.templatesAt!=null&&(S.templatesAt||0)>(+d.templatesAt||0))S.settings.dirty=true;
@@ -1477,7 +1481,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.33 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.34 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1507,7 +1511,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.33';
+const APP_VERSION='3.34';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();

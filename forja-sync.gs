@@ -107,7 +107,7 @@ function writeAll(d) {
   if (Array.isArray(d.skin)) put('Piel', d.skin.map(x => [x.date, x.n, x.type || '', x.pain ? 'sí' : '', (x.zones || []).join(', '), (x.factors || []).join(', '), x.note || '', x.at || '']));
   upsertHealth(d.health || []);
   if (d.activeAt != null) writeActive(d.active, d.activeAt);
-  if (d.chatAt != null) writeActive(d.chat, d.chatAt, 'Chat');
+  if (d.chatAt != null) { const cc = readActive('Chat'); writeActive(mergeChat(cc.active, d.chat), Math.max(Number(d.chatAt) || 0, cc.activeAt + 1), 'Chat'); }
   if (d.templatesAt != null) writeActive(d.templates, d.templatesAt, 'Plantillas');
   const p = d.profile || {}, eq = p.equipment || {}, t = d.targets || {};
   const val = k => k.startsWith('eq.') ? eq[k.slice(3)] : k.startsWith('t.') ? t[k.slice(2)] : p[k];
@@ -199,6 +199,16 @@ function writeActive(a, at, name) {
   const json = a ? JSON.stringify(a) : '';
   if (json.length > 49000) return;
   sh.getRange('A1:B1').setNumberFormat('@').setValues([[json, String(at)]]);
+}
+// Chat: une los mensajes de todos los dispositivos (por id) en vez de quedarse con el último que escribió
+function chatKey(x) { return x.id || ('h' + x.role + ':' + String(x.content || '').slice(0, 300)); }
+function mergeChat(a, b) {
+  const m = {}, order = [];
+  (a || []).concat(b || []).forEach(x => { if (!x || !x.role) return; const k = chatKey(x); if (!m[k]) { m[k] = x; order.push(k); } });
+  const all = order.map(k => m[k]).map((x, i) => ({ x, i })).sort((p, q) => ((p.x.ts || 0) - (q.x.ts || 0)) || (p.i - q.i)).map(p => p.x);
+  const out = []; let n = 0;
+  for (let i = all.length - 1; i >= 0 && out.length < 60; i--) { n += String(all[i].content || '').length + 80; if (n > 45000) break; out.unshift(all[i]); }
+  return out;
 }
 function readActive(name) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name || 'En curso');
