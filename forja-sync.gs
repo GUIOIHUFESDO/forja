@@ -61,7 +61,8 @@ const H = {
   Medidas: ['Fecha', 'Peso kg', 'Cintura cm', 'Pecho cm', 'Brazo cm', 'Muslo cm'],
   Salud: ['Fecha', 'Pasos', 'Sueño h', 'Pulso reposo', 'HRV ms', 'Kcal activas', 'Peso kg'],
   Perfil: ['Campo', 'Valor'],
-  Piel: ['Fecha', 'Granos nuevos', 'Tipo', 'Duelen', 'Zonas', 'Factores', 'Notas', 'Actualizado']
+  Piel: ['Fecha', 'Granos nuevos', 'Tipo', 'Duelen', 'Zonas', 'Factores', 'Notas', 'Actualizado'],
+  Resumen: ['Tipo', 'Fecha', 'A', 'B']
 };
 const PERFIL = [['Edad', 'age'], ['Sexo', 'sex'], ['Altura cm', 'height'], ['Objetivo', 'goal'], ['Salud y limitaciones', 'health'], ['Nivel', 'level'],
   ['Material casa', 'eq.casa'], ['Material gym', 'eq.gym'], ['Material sin material', 'eq.nada'],
@@ -112,8 +113,26 @@ function writeAll(d) {
   const p = d.profile || {}, eq = p.equipment || {}, t = d.targets || {};
   const val = k => k.startsWith('eq.') ? eq[k.slice(3)] : k.startsWith('t.') ? t[k.slice(2)] : p[k];
   put('Perfil', PERFIL.map(([l, k]) => [l, v(val(k))]));
+  writeSummary(d);
   const old = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Objetivos');
   if (old) SpreadsheetApp.getActiveSpreadsheet().deleteSheet(old);
+}
+
+// Resumen pequeño para el widget del iPhone: primera pestaña, se lee como CSV
+function writeSummary(d) {
+  const rows = [], kc = {}, day = ms => Utilities.formatDate(new Date(ms), TZ, 'yyyy-MM-dd'), now = Date.now();
+  (d.meals || []).forEach(m => { const k = String(m.date).slice(0, 10); kc[k] = kc[k] || [0, 0]; kc[k][0] += Number(m.kcal) || 0; kc[k][1] += Number(m.p) || 0; });
+  for (let i = 7; i >= -1; i--) { const k = day(now - i * 864e5), x = kc[k] || [0, 0]; rows.push(['dia', k, Math.round(x[0]), Math.round(x[1])]); }
+  const t = d.targets || {};
+  rows.push(['objetivo', '', Number(t.kcal) || 3000, Number(t.p) || 150]);
+  rows.push(['semana', '', t.wkS === '' || t.wkS == null ? 4 : Number(t.wkS), t.wkR === '' || t.wkR == null ? 2 : Number(t.wkR)]);
+  const from = day(now - 15 * 864e5);
+  (d.workouts || []).forEach(w => { const k = String(w.date).slice(0, 10); if (k >= from) rows.push(['entreno', k, (w.exercises || []).length ? 1 : 0, w.run && (w.run.done || w.run.km) ? 1 : 0]); });
+  const wt = (d.metrics || []).filter(m => Number(m.weight) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
+  if (wt.length) rows.push(['peso', wt[wt.length - 1].date, Number(wt[wt.length - 1].weight), wt.length > 1 ? Number(wt[0].weight) : '']);
+  put('Resumen', rows);
+  const ss = SpreadsheetApp.getActiveSpreadsheet(), sh = ss.getSheetByName('Resumen');
+  if (sh.getIndex() !== 1) { ss.setActiveSheet(sh); ss.moveActiveSheet(1); }
 }
 
 // Health Auto Export: {data:{metrics:[{name, units, data:[{date, qty}]}]}} → filas por día
