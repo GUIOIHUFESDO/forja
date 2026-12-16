@@ -1121,11 +1121,11 @@ Si describo varias comidas, agrúpalas en COMIDAS separadas (desayuno, media ma�
 Responde SOLO JSON: {"meals":[{"name":"Desayuno|Comida|Cena…","date":"YYYY-MM-DD","time":"HH:MM","items":[{"name":"","g":N,"kcal":N,"p":N,"c":N,"f":N}]}],"confidence":"alta|media|baja","advice":"1 frase: cómo encaja con mis objetivos de hoy"}`});
     const r=await claudeJSON({max_tokens:3000,messages:[{role:'user',content}]});
     const ms=Array.isArray(r.meals)?r.meals:[{name:r.name,items:r.items||[]}];
-    const prev=foodDraft&&(foodDraft.edit||foodDraft.fromDishes)&&foodDraft.meals.length?foodDraft:null;
-    foodDraft={confidence:r.confidence,advice:r.advice,thumb,meals:ms.filter(m=>m&&(m.items||[]).length).map(m=>({name:m.name||'',date:/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')?m.date:today(),time:/^\d{1,2}:\d{2}$/.test(m.time||'')?m.time.padStart(5,'0'):(SLOT_T[dnorm(m.name)]||nowHM()),
+    const prev=foodDraft&&foodDraft.meals.length?foodDraft:null;
+    foodDraft={confidence:r.confidence,advice:r.advice,thumb,meals:ms.filter(m=>m&&(m.items||[]).length).map(m=>({analyzed:true,name:m.name||'',date:/^\d{4}-\d{2}-\d{2}$/.test(m.date||'')?m.date:today(),time:/^\d{1,2}:\d{2}$/.test(m.time||'')?m.time.padStart(5,'0'):(SLOT_T[dnorm(m.name)]||nowHM()),
       items:(m.items||[]).map(it=>({name:it.name,g:+it.g||100,g0:+it.g||100,base:{kcal:+it.kcal||0,p:+it.p||0,c:+it.c||0,f:+it.f||0}}))}))};
     if(!foodDraft.meals.length){foodDraft=prev;throw new Error('No he entendido la comida, prueba a describirla de otra forma')}
-    if(prev){if(foodDraft.meals.length===1)prev.meals[prev.meals.length-1].items.push(...foodDraft.meals[0].items);else prev.meals.push(...foodDraft.meals);prev.advice=foodDraft.advice;if(thumb&&!prev.thumb)prev.thumb=thumb;foodDraft=prev}
+    if(prev){const last=prev.meals[prev.meals.length-1];if(foodDraft.meals.length===1&&(prev.edit||(prev.fromDishes&&!last.combo&&!last.analyzed)))last.items.push(...foodDraft.meals[0].items);else prev.meals.push(...foodDraft.meals);prev.advice=foodDraft.advice;if(thumb&&!prev.thumb)prev.thumb=thumb;foodDraft=prev}
     foodNote='';render();
   }catch(e){toast(e.message,5000);b.disabled=false;b.innerHTML=old}
 }
@@ -1481,7 +1481,7 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Carreras</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.34 · animaciones: ExerciseDB</p>`;
+  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.35 · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1511,7 +1511,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.34';
+const APP_VERSION='3.35';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
