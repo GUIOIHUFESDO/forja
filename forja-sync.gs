@@ -57,6 +57,8 @@ function doGet(e) {
 const H = {
   Entrenos: ['ID', 'Fecha', 'Lugar', 'Sesión', 'Tipo sesión', 'Ejercicio', 'Nombre EN', 'Músculos', 'Tipo', 'Objetivo', 'Serie', 'Reps/seg', 'Carga', 'RPE', 'Minutos', 'Notas'],
   Carreras: ['ID', 'Fecha', 'Lugar', 'Sesión', 'Km', 'Minutos', 'FC media', 'Completada', 'Intervalos', 'RPE', 'Minutos sesión', 'Notas'],
+  Memoria: ['ID', 'Fecha', 'Dato'],
+  Actividades: ['ID', 'Fecha', 'Actividad', 'Nombre', 'Minutos', 'Km', 'Resistencia/nivel', 'Pulso medio', 'RPE', 'Notas'],
   Comidas: ['ID', 'Fecha', 'Hora', 'Comida', 'kcal', 'Proteína g', 'Hidratos g', 'Grasa g', 'Alimentos'],
   Medidas: ['Fecha', 'Peso kg', 'Cintura cm', 'Pecho cm', 'Brazo cm', 'Muslo cm'],
   Salud: ['Fecha', 'Pasos', 'Sueño h', 'Pulso reposo', 'HRV ms', 'Kcal activas', 'Peso kg'],
@@ -72,7 +74,7 @@ const PERFIL = [['Edad', 'age'], ['Sexo', 'sex'], ['Altura cm', 'height'], ['Obj
 function mergeData(d) {
   const del = JSON.parse(PROPS.getProperty('DELETED') || '{"workouts":[],"meals":[]}');
   const inc = d.deleted || {};
-  ['workouts', 'meals'].forEach(k => { del[k] = Array.from(new Set((del[k] || []).concat(inc[k] || []))).slice(-1000); });
+  ['workouts', 'meals', 'memory'].forEach(k => { del[k] = Array.from(new Set((del[k] || []).concat(inc[k] || []))).slice(-1000); });
   PROPS.setProperty('DELETED', JSON.stringify(del));
   let cur = null; try { cur = readAll(); } catch (e) { cur = null; }
   if (!cur) return d;
@@ -84,6 +86,7 @@ function mergeData(d) {
   out.metrics = Object.keys(mt).sort().map(k => { const r = { date: k }; Object.keys(mt[k]).forEach(f => { const x = mt[k][f]; if (f !== 'date' && x !== '' && x != null && Number(x) !== 0) r[f] = x; }); return r; }).filter(r => Object.keys(r).length > 1);
   if (!Array.isArray(d.skin)) out.skin = cur.skin || [];
   else { const sk = {}; (cur.skin || []).forEach(x => { if (x && x.date) sk[x.date] = x; }); d.skin.forEach(x => { if (x && x.date && (!sk[x.date] || (Number(x.at) || 0) >= (Number(sk[x.date].at) || 0))) sk[x.date] = x; }); out.skin = Object.keys(sk).sort().map(k => sk[k]); }
+  out.memory = Array.isArray(d.memory) ? byId(cur.memory, d.memory, del.memory) : (cur.memory || []);
   if (!d.profile) out.profile = cur.profile;
   if (!d.targets) out.targets = cur.targets;
   if (d.health == null) out.health = [];
@@ -91,11 +94,12 @@ function mergeData(d) {
 }
 function writeAll(d) {
   d = mergeData(d);
-  const ws = d.workouts || [], ent = [], car = [];
+  const ws = d.workouts || [], ent = [], car = [], act = [];
   ws.forEach(w => {
     const base = [w.id, w.date, w.location || '', w.title || ''];
     (w.exercises || []).forEach(e => (e.sets || []).forEach((s, i) =>
       ent.push(base.concat([w.type || '', e.name, e.en || '', (e.muscles || []).join(', '), e.type || 'reps', e.target || '', i + 1, s.reps, s.load || '', w.rpe || '', w.minutes || '', w.notes || '']))));
+    if (w.act) { const a = w.act; act.push([w.id, w.date, a.kind || '', a.name || '', a.min || w.minutes || '', a.km || '', a.level == null ? '' : a.level, a.hr || '', w.rpe || '', w.notes || '']); }
     if (w.run) {
       const r = w.run;
       car.push(base.concat([r.km || '', r.min || '', r.hr || '', r.done ? 'sí' : 'no', (r.intervals || []).map(x => x.kind + ':' + x.sec).join(' '), w.rpe || '', w.minutes || '', w.notes || '']));
@@ -103,8 +107,10 @@ function writeAll(d) {
   });
   put('Entrenos', ent);
   put('Carreras', car);
+  put('Actividades', act);
   put('Comidas', (d.meals || []).map(m => [m.id, m.date, m.time, m.name, m.kcal, m.p, m.c, m.f, (m.items || []).map(it => it.name + ' ' + (it.g || 0) + 'g' + (it.kcal != null ? ' · ' + Math.round(it.kcal) + ' kcal P' + Math.round(it.p || 0) + ' C' + Math.round(it.c || 0) + ' G' + Math.round(it.f || 0) : '')).join('; ')]));
   put('Medidas', (d.metrics || []).map(m => [m.date, v(m.weight), v(m.waist), v(m.chest), v(m.arm), v(m.thigh)]));
+  if (Array.isArray(d.memory)) put('Memoria', d.memory.map(x => [x.id, x.date || '', x.text || '']));
   if (Array.isArray(d.skin)) put('Piel', d.skin.map(x => [x.date, x.n, x.type || '', x.pain ? 'sí' : '', (x.zones || []).join(', '), (x.factors || []).join(', '), x.note || '', x.at || '']));
   upsertHealth(d.health || []);
   if (d.activeAt != null) writeActive(d.active, d.activeAt);
@@ -127,7 +133,7 @@ function writeSummary(d) {
   rows.push(['objetivo', '', Number(t.kcal) || 3000, Number(t.p) || 150]);
   rows.push(['semana', '', t.wkS === '' || t.wkS == null ? 4 : Number(t.wkS), t.wkR === '' || t.wkR == null ? 2 : Number(t.wkR)]);
   const from = day(now - 15 * 864e5);
-  (d.workouts || []).forEach(w => { const k = String(w.date).slice(0, 10); if (k >= from) rows.push(['entreno', k, (w.exercises || []).length ? 1 : 0, w.run && (w.run.done || w.run.km) ? 1 : 0]); });
+  (d.workouts || []).forEach(w => { const k = String(w.date).slice(0, 10); if (k >= from) rows.push(['entreno', k, (w.exercises || []).length ? 1 : 0, (w.run && (w.run.done || w.run.km)) || w.act ? 1 : 0]); });
   const wt = (d.metrics || []).filter(m => Number(m.weight) > 0).sort((a, b) => a.date < b.date ? -1 : 1);
   if (wt.length) rows.push(['peso', wt[wt.length - 1].date, Number(wt[wt.length - 1].weight), wt.length > 1 ? Number(wt[0].weight) : '']);
   put('Resumen', rows);
@@ -190,9 +196,16 @@ function readAll() {
   read('Carreras').forEach(r => {
     const w = wk(r), km = num(r['Km']);
     w.run = km ? { done: true, km: km, min: num(r['Minutos']), hr: num(r['FC media']) }
-      : { done: String(r['Completada']).toLowerCase().startsWith('s'), title: 'Carrera', intervals: String(r['Intervalos'] || '').split(' ').filter(Boolean).map(s => { const q = s.split(':'); return { kind: q[0], sec: Number(q[1]) }; }) };
-    if (km) { w.source = 'watch'; w.type = 'carrera'; }
+      : { done: String(r['Completada']).toLowerCase().startsWith('s'), title: 'Carrera', min: num(r['Minutos']), hr: num(r['FC media']), intervals: String(r['Intervalos'] || '').split(' ').filter(Boolean).map(s => { const q = s.split(':'); return { kind: q[0], sec: Number(q[1]) }; }) };
+    if (km) { w.source = 'watch'; w.type = 'carrera'; } else if (!w.run.intervals.length) { w.type = 'carrera'; if (w.title === '' || w.title == null) w.title = 'Carrera'; }
     if (w.rpe == null) w.rpe = num(r['RPE']); if (w.minutes == null) w.minutes = num(r['Minutos sesión']); if (!w.notes) w.notes = r['Notas'];
+  });
+  read('Actividades').forEach(r => {
+    const w = wk(r), lv = r['Resistencia/nivel'];
+    const AN = { eliptica: 'Elíptica', bici: 'Bici', caminar: 'Caminar', remo: 'Remo', nadar: 'Natación', otra: 'Otra' };
+    w.title = String(r['Nombre'] || '') || AN[r['Actividad']] || String(r['Actividad'] || 'Actividad'); w.location = '';
+    w.type = 'cardio'; w.act = { kind: String(r['Actividad'] || 'otra'), name: String(r['Nombre'] || ''), min: num(r['Minutos']), km: num(r['Km']), level: lv === '' ? '' : (num(lv) == null ? String(lv) : num(lv)), hr: num(r['Pulso medio']) };
+    w.minutes = num(r['Minutos']); w.rpe = num(r['RPE']); w.notes = r['Notas'] || ''; w.source = 'manual';
   });
   const meals = read('Comidas').map(r => ({ id: r['ID'] || ('m' + Math.random().toString(36).slice(2)), date: r['Fecha'], time: r['Hora'], name: r['Comida'], kcal: num(r['kcal']) || 0, p: num(r['Proteína g']) || 0, c: num(r['Hidratos g']) || 0, f: num(r['Grasa g']) || 0,
     items: String(r['Alimentos'] || '').split(';').map(s => s.trim()).filter(Boolean).map(s => { const m = s.match(/^(.*)\s(\d+(?:[.,]\d+)?)g(?: · (\d+) kcal P(\d+) C(\d+) G(\d+))?$/); if (!m) return { name: s, g: 0 }; const o = { name: m[1], g: num(m[2]) }; if (m[3] != null) { o.kcal = num(m[3]); o.p = num(m[4]); o.c = num(m[5]); o.f = num(m[6]); } return o; }) }));
@@ -204,7 +217,8 @@ function readAll() {
   PERFIL.forEach(([l, k]) => { const x = pf[l]; if (x === undefined || x === '') return; if (k.startsWith('eq.')) profile.equipment[k.slice(3)] = String(x); else if (k.startsWith('t.')) targets[k.slice(2)] = num(x); else profile[k] = (k === 'age' || k === 'height') ? num(x) : String(x); });
   const act = readActive(), chat = readActive('Chat'), tpl = readActive('Plantillas');
   const deleted = JSON.parse(PROPS.getProperty('DELETED') || '{"workouts":[],"meals":[]}');
-  return { deleted: deleted, workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt, chat: chat.active, chatAt: chat.activeAt, templates: tpl.active || [], templatesAt: tpl.activeAt, skin: skin };
+  const memory = read('Memoria').map(r => ({ id: String(r['ID'] || ''), date: day(r['Fecha']), text: String(r['Dato'] || '') })).filter(x => x.id && x.text);
+  return { memory: memory, deleted: deleted, workouts: order.map(id => byId[id]), meals: meals, metrics: metrics, health: health, profile: profile, targets: targets, active: act.active, activeAt: act.activeAt, chat: chat.active, chatAt: chat.activeAt, templates: tpl.active || [], templatesAt: tpl.activeAt, skin: skin };
 }
 
 /* ---------- entreno en curso (para seguirlo en otro dispositivo) ---------- */
@@ -255,7 +269,7 @@ function read(name) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (!sh || sh.getLastRow() < 2) return [];
   const vals = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues(), head = vals[0];
-  return vals.slice(1).filter(r => r.some(x => x !== '')).map(r => { const o = {}; head.forEach((h, i) => { let x = r[i]; if (x instanceof Date) x = (h === 'Hora') ? Utilities.formatDate(x, TZ, 'HH:mm') : Utilities.formatDate(x, TZ, h === 'Fecha' && name.match(/Entrenos|Carreras/) ? "yyyy-MM-dd'T'HH:mm:ss" : 'yyyy-MM-dd'); o[h] = x; }); return o; });
+  return vals.slice(1).filter(r => r.some(x => x !== '')).map(r => { const o = {}; head.forEach((h, i) => { let x = r[i]; if (x instanceof Date) x = (h === 'Hora') ? Utilities.formatDate(x, TZ, 'HH:mm') : Utilities.formatDate(x, TZ, h === 'Fecha' && name.match(/Entrenos|Carreras|Actividades/) ? "yyyy-MM-dd'T'HH:mm:ss" : 'yyyy-MM-dd'); o[h] = x; }); return o; });
 }
 function day(x) { return x instanceof Date ? Utilities.formatDate(x, TZ, 'yyyy-MM-dd') : String(x).slice(0, 10); }
 function num(x) { if (x === '' || x == null) return null; let t = String(x).trim(); if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ''); const n = parseFloat(t.replace(',', '.')); return isNaN(n) ? null : n; }
