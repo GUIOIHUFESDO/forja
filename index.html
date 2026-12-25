@@ -862,7 +862,7 @@ function fsRestHtml(){
   <div class="ring" id="ring"><svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="130" fill="none" style="stroke:var(--tile2)" stroke-width="14"/><circle id="ringP" cx="150" cy="150" r="130" fill="none" stroke="var(--green)" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg><div class="n"><b id="restN">${mmss(w.fs.restTotal)}</b></div></div>
   <div class="adj"><button onclick="restAdj(-15)">−15 s</button><button onclick="restAdj(15)">+15 s</button></div>
   <button class="nextup" onclick="restSkip()">${thumbHtml(e).replace('class="thumb"','class="thumb" style="width:76px;height:76px;border-radius:16px"')}<div class="grow"><div style="font-size:15px;color:var(--mute)">Siguiente</div><div style="font-size:21px;font-weight:600;letter-spacing:-.015em">${same?`Serie ${j+1} de ${e.sets.length}`:esc(e.name)}</div></div></button>
-  <button class="skip" onclick="restSkip()">Saltar descanso</button></div>`;
+  <div class="row" style="gap:10px;justify-content:center"><button class="skip" style="flex:1;font-size:17px" onclick="restBack()">‹ Anterior</button><button class="skip" style="flex:1;font-size:17px" onclick="restSkip()">Saltar descanso</button></div></div>`;
 }
 let restRaf=0;
 function ringFrame(){const w=S.active;if(!w||w.fs.phase!=='rest')return;if(w.pausedAt){restRaf=requestAnimationFrame(ringFrame);return}const left=Math.max(0,(w.fs.restEnd-Date.now())/1000),C=2*Math.PI*130,p=$('#ringP');if(p)p.setAttribute('stroke-dashoffset',C*(1-left/w.fs.restTotal));restRaf=requestAnimationFrame(ringFrame)}
@@ -875,12 +875,13 @@ function restTick(){
   if(left<=0){clearInterval(restIv);beep(1,1320,.35);if(navigator.vibrate)navigator.vibrate([200,80,200]);w.fs.phase='set';save(true);fsRender('fadein');autoTm()}
 }
 function restAdj(d){const w=S.active;w.fs.restEnd+=d*1000;w.fs.restTotal=Math.max(5,w.fs.restTotal+d);restTick();cancelAnimationFrame(restRaf);restRaf=requestAnimationFrame(ringFrame)}
+function restBack(){const w=S.active;if(!w)return;clearInterval(restIv);cancelAnimationFrame(restRaf);const i=w.fs.i;let k=w.fs.from!=null&&w.fs.from!==i?w.fs.from:i-1;if(k<0)k=i;w.fs={i:k,phase:'set'};save(true);fsRender('r')}
 function restSkip(){clearInterval(restIv);S.active.fs.phase='set';save(true);fsRender('fadein');autoTm()}
 function wPause(){const w=S.active;if(!w||!w.startedAt)return;const now=Date.now();
   if(!w.pausedAt){w.pausedAt=now}else{const d=now-w.pausedAt;w.startedAt+=d;if(w.fs.restEnd)w.fs.restEnd+=d;const t=w.fs.tm;if(t&&!t.paused){t.end+=d;if(t.prepEnd)t.prepEnd+=d}w.pausedAt=null}
   save(true);wPauseUI();fsClock()}
 function wPauseUI(){const p=!!(S.active&&S.active.pausedAt),o=$('#wPauseOv'),b=$('#wPauseBtn');if(o)o.classList.toggle('on',p);if(b){b.textContent=p?'▶':'❚❚';b.setAttribute('aria-label',p?'Reanudar entreno':'Pausar entreno')}}
-function autoTm(){const w=S.active;if(!w||w.fs.phase!=='set'||w.fs.tm)return;const e=w.exercises[w.fs.i];if(e&&e.type==='time'&&!e.sets.every(x=>x.done))tmStart()}
+function autoTm(){/* los ejercicios de tiempo ya no empiezan solos: hay que pulsar Empezar */}
 function fsDoneHtml(){
   const w=S.active,sets=w.exercises.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0),reps=w.exercises.reduce((a,e)=>a+(e.type==='time'?0:e.sets.filter(s=>s.done).reduce((b,s)=>b+(num(s.reps)||0),0)),0),min=Math.round((Date.now()-w.startedAt)/60000);
   const cols=['#00ff80','#0047ff','#f3f3f1','#ffa800'];
@@ -1572,7 +1573,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.39';
+const APP_VERSION='3.40';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
