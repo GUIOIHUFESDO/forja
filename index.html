@@ -258,6 +258,7 @@ body.cp-open::before{content:'';position:fixed;left:0;right:0;top:-100vh;bottom:
 .cp-msgs{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:10px 16px 6px}
 .cp-empty{padding:24px 4px 8px}.cp-empty p{color:var(--mute);margin:0 0 14px}
 .cp-sug{display:flex;flex-direction:column;gap:8px}.cp-sug button{text-align:left;background:var(--tile);border:0;color:var(--text);border-radius:14px;padding:13px 15px;font-size:15px;cursor:pointer}
+.cp-min{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:var(--tile);color:var(--text);display:grid;place-items:center;cursor:pointer}.cp-min svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .cp-comp{padding:8px 12px calc(env(safe-area-inset-bottom) + 8px);border-top:1px solid var(--line);background:var(--bg)}
 #coachPanel.kb .cp-comp{padding-bottom:8px}
 .cp-comp>div{display:flex;gap:8px;align-items:flex-end;max-width:760px;margin:0 auto}
@@ -334,7 +335,7 @@ html[data-theme=light] .wpause{background:rgba(243,243,240,.92)}
 <section id="coachPanel" aria-label="Coach" aria-hidden="true">
   <div class="cp-head" id="cpHead"><div class="grab"></div><div class="grow"><h2>Coach</h2><div class="sub">Conoce todos tus datos</div></div><button class="cp-mem" onclick="openMemory()" aria-label="Lo que sé de ti">Memoria</button><button class="cp-x" onclick="closeCoach()" aria-label="Cerrar coach"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div>
   <div class="cp-msgs" id="chat"></div>
-  <div class="cp-comp"><div><textarea id="chatIn" rows="1" placeholder="Escribe un mensaje…" oninput="this.style.height='auto';this.style.height=Math.min(140,this.scrollHeight)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(pointer:fine)').matches){event.preventDefault();sendChat()}"></textarea><button class="send" id="chatBtn" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="Enviar"></button></div></div>
+  <div class="cp-comp"><div><button class="cp-min" onmousedown="event.preventDefault()" onclick="closeCoach()" aria-label="Minimizar chat"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><textarea id="chatIn" rows="1" placeholder="Escribe un mensaje…" oninput="this.style.height='auto';this.style.height=Math.min(140,this.scrollHeight)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&matchMedia('(pointer:fine)').matches){event.preventDefault();sendChat()}"></textarea><button class="send" id="chatBtn" onmousedown="event.preventDefault()" onclick="sendChat()" aria-label="Enviar"></button></div></div>
 </section>
 <script>
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
@@ -1579,7 +1580,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.42';
+const APP_VERSION='3.43';
 let updBusy=false;
 async function latestVersion(){for(const wait of [0,1500,4000]){if(wait)await new Promise(r=>setTimeout(r,wait));try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=(await r.text()).trim();if(v)return v}}catch(e){}}return null}
 function goVersion(v){let n=0;try{const k=JSON.parse(sessionStorage.getItem('upd')||'{}');n=k.v===v?k.n:0;sessionStorage.setItem('upd',JSON.stringify({v,n:n+1}))}catch(e){}
