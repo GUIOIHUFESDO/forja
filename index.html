@@ -248,6 +248,7 @@ body.coach main{padding:0}
 #coachPanel.on{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
 #coachBg{position:fixed;inset:0;z-index:59;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s}
 body.cp-open{overflow:hidden}
+body.cp-open::before{content:'';position:fixed;left:0;right:0;top:-100vh;bottom:-100vh;background:var(--bg);z-index:59;pointer-events:none}
 .cp-head{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 8px) 14px 10px;border-bottom:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
 .cp-head .grab{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 3px);width:36px;height:4px;border-radius:2px;background:var(--line);transform:translateX(-50%)}
 .cp-head h2{margin:0;font-size:19px;font-weight:500}.cp-head .sub{font-size:12.5px;color:var(--mute)}
@@ -265,6 +266,7 @@ body.cp-open{overflow:hidden}
   #coachPanel{left:auto;width:min(480px,100vw);border-left:1px solid var(--line);transform:translateX(100%);box-shadow:-20px 0 60px rgba(0,0,0,.35)}
   body.cp-open #coachBg{opacity:1;pointer-events:auto}
   body.cp-open{overflow:auto}
+  body.cp-open::before{display:none}
   .cp-head .grab{display:none}
   #coachPanel .msg{max-width:86%}
 }
@@ -543,7 +545,10 @@ function fitCP(){const p=$('#coachPanel');if(!p)return;const vv=window.visualVie
 function openCoach(){const p=$('#coachPanel');if(p.classList.contains('on'))return;if(S.settings.syncUrl)pullSync();renderMsgs();fitCP();p.classList.add('on');p.setAttribute('aria-hidden','false');document.body.classList.add('cp-open');chatBottom();
   if(matchMedia('(pointer:fine)').matches)setTimeout(()=>$('#chatIn').focus(),320);render()}
 function closeCoach(silent){const p=$('#coachPanel');if(!p||!p.classList.contains('on'))return;const i=$('#chatIn');if(i)i.blur();p.classList.remove('on');p.setAttribute('aria-hidden','true');document.body.classList.remove('cp-open');p.style.transform='';if(!silent)render()}
+function cpSettle(){[0,150,400,800].forEach(t=>setTimeout(()=>{if(!coachOpen())return;const kb=document.activeElement&&document.activeElement.id==='chatIn';if(!kb&&(scrollY||document.documentElement.scrollTop))window.scrollTo(0,0);fitCP();chatBottom();const c=$('#chat');if(c){c.style.transform='translateZ(0)';void c.offsetHeight;c.style.transform=''}},t))}
 if(window.visualViewport){visualViewport.addEventListener('resize',()=>{fitCP();if(coachOpen())chatBottom()});visualViewport.addEventListener('scroll',fitCP)}
+document.addEventListener('focusout',e=>{if(e.target&&e.target.id==='chatIn')cpSettle()});
+document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='chatIn')[60,300].forEach(t=>setTimeout(()=>{fitCP();chatBottom()},t))});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&coachOpen())closeCoach()});
 /* deslizar la cabecera hacia abajo para minimizar */
 (()=>{let y0=null,dy=0;const head=()=>$('#cpHead'),panel=()=>$('#coachPanel');
@@ -1415,7 +1420,7 @@ async function sendChat(){
     catch(e){if(/tool|web_search/i.test(e.message))a=await claude({system:sys,max_tokens:1500,messages:msgs});else throw e}
     S.chat.push(memApply(newMsg('assistant',a||'(sin respuesta)')));
   }catch(e){S.chat.pop();if(!inp.value)inp.value=v;toast(e.message,5000)}
-  chatBusy=false;S.chat=S.chat.slice(-40);save();renderMsgs();chatBottom(true);
+  chatBusy=false;S.chat=S.chat.slice(-40);save();renderMsgs();chatBottom(true);cpSettle();
 }
 
 /* ---------- SINCRONIZACIÓN: la hoja de Google es la base de datos ---------- */
@@ -1573,7 +1578,7 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.40';
+const APP_VERSION='3.41';
 async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
 applyTheme();render();
 exdbLoad();
