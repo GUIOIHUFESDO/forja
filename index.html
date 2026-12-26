@@ -1548,7 +1548,8 @@ function renderAjustes(){
   <div class="sec"><span>Objetivo semanal</span></div>
   <div class="field"><span>Entrenos de fuerza</span><input id="t_wkS" inputmode="numeric" value="${T.wkS??4}"></div><div class="field"><span>Cardio (carrera, elíptica…)</span><input id="t_wkR" inputmode="numeric" value="${T.wkR??2}"></div>
   <button class="btn" onclick="saveSettings()"><span>Guardar ajustes</span>${ARROW}</button>
-  <p class="small dim" style="text-align:center;margin-top:24px">Up v3.35 · animaciones: ExerciseDB</p>`;
+  <button class="btn ghost" style="margin-top:22px" onclick="forceUpdate()">Buscar actualización</button>
+  <p class="small dim" style="text-align:center;margin-top:10px">Up v${APP_VERSION} · animaciones: ExerciseDB</p>`;
 }
 function readSettings(){
   const p=S.profile,st=S.settings;st.apiKey=$('#s_key').value.trim();st.model=$('#s_model').value;st.workModel=$('#s_wmodel').value;
@@ -1578,8 +1579,16 @@ function importHealth(text){
 function exportData(){const blob=new Blob([JSON.stringify(exportable(),null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='forja-copia-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 async function importFile(f){if(!f)return;try{const d=JSON.parse(await f.text());if(!d.profile||!d.workouts)throw 0;const keep=S.settings;S=Object.assign(structuredClone(DEFAULT),d);S.settings=Object.assign({},DEFAULT.settings,d.settings||{},{apiKey:keep.apiKey||(d.settings||{}).apiKey||'',syncUrl:keep.syncUrl,syncToken:keep.syncToken});save();toast('Copia restaurada');go('hoy')}catch(e){toast('Ese archivo no es una copia de Forja')}}
 
-const APP_VERSION='3.41';
-async function checkUpdate(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return false;const v=(await r.text()).trim();if(v&&v!==APP_VERSION){location.replace(location.pathname+'?v='+encodeURIComponent(v));return true}}catch(e){}return false}
+const APP_VERSION='3.42';
+let updBusy=false;
+async function latestVersion(){for(const wait of [0,1500,4000]){if(wait)await new Promise(r=>setTimeout(r,wait));try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(r.ok){const v=(await r.text()).trim();if(v)return v}}catch(e){}}return null}
+function goVersion(v){let n=0;try{const k=JSON.parse(sessionStorage.getItem('upd')||'{}');n=k.v===v?k.n:0;sessionStorage.setItem('upd',JSON.stringify({v,n:n+1}))}catch(e){}
+  if(n>=3){toast('Hay una versión nueva ('+v+'). Cierra la app del todo y vuelve a abrirla.',6000);return false}
+  location.replace(location.pathname+'?v='+encodeURIComponent(v)+'&r='+Date.now().toString(36));return true}
+async function checkUpdate(){if(updBusy)return false;updBusy=true;try{const v=await latestVersion();if(v&&v!==APP_VERSION){if(S.active&&S.active.startedAt&&!S.active.pausedAt&&document.getElementById('fs')&&document.getElementById('fs').classList.contains('on'))return false;return goVersion(v)}if(v===APP_VERSION){try{sessionStorage.removeItem('upd')}catch(e){}}}finally{updBusy=false}return false}
+async function forceUpdate(){toast('Buscando actualización…');const v=await latestVersion();if(!v)return toast('Sin conexión, prueba en un momento');if(v===APP_VERSION)return toast('Ya tienes la última versión ('+v+')');try{sessionStorage.removeItem('upd')}catch(e){}goVersion(v)}
+['pageshow','focus','online'].forEach(ev=>window.addEventListener(ev,()=>{if(document.visibilityState==='visible')checkUpdate()}));
+setInterval(()=>{if(document.visibilityState==='visible')checkUpdate()},10*60*1000);
 applyTheme();render();
 exdbLoad();
 checkUpdate().then(async up=>{if(up)return;await fixToken();pullSync()});
